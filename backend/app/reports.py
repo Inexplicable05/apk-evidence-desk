@@ -162,6 +162,103 @@ def _latest_static_jobs(
     return result
 
 
+def _latest_dynamic_runs(
+    connection: sqlite3.Connection,
+    sample_ids: list[str],
+) -> dict[str, dict[str, Any]]:
+    result: dict[str, dict[str, Any]] = {}
+    for sample_id in sample_ids:
+        row = connection.execute(
+            """
+            SELECT *
+            FROM dynamic_runs
+            WHERE sample_id = ?
+              AND status IN (
+                  'completed', 'partial', 'failed', 'cancelled', 'timed_out'
+              )
+            ORDER BY created_at DESC
+            LIMIT 1
+            """,
+            (sample_id,),
+        ).fetchone()
+        if row is None:
+            continue
+        events = [
+            {
+                "id": event["id"],
+                "event_type": event["event_type"],
+                "category": event["category"],
+                "source": event["source"],
+                "confidence": event["confidence"],
+                "claim_label": event["claim_label"],
+                "detail": json.loads(event["detail_json"]),
+                "observed_at": event["observed_at"],
+            }
+            for event in connection.execute(
+                """
+                SELECT * FROM dynamic_events
+                WHERE run_id = ?
+                ORDER BY observed_at, id
+                """,
+                (row["id"],),
+            ).fetchall()
+        ]
+        artifacts = [
+            {
+                "id": artifact["id"],
+                "artifact_type": artifact["artifact_type"],
+                "filename": artifact["filename"],
+                "mime_type": artifact["mime_type"],
+                "sha256": artifact["sha256"],
+                "file_size": artifact["file_size"],
+                "claim_label": artifact["claim_label"],
+                "created_at": artifact["created_at"],
+            }
+            for artifact in connection.execute(
+                """
+                SELECT * FROM dynamic_artifacts
+                WHERE run_id = ?
+                ORDER BY created_at, id
+                """,
+                (row["id"],),
+            ).fetchall()
+        ]
+        collectors = [
+            {
+                "name": collector["collector_name"],
+                "status": collector["status"],
+                "detail": collector["detail"],
+            }
+            for collector in connection.execute(
+                """
+                SELECT * FROM dynamic_collectors
+                WHERE run_id = ?
+                ORDER BY rowid
+                """,
+                (row["id"],),
+            ).fetchall()
+        ]
+        result[sample_id] = {
+            "id": row["id"],
+            "status": row["status"],
+            "message": row["message"],
+            "error_code": row["error_code"],
+            "error_message": row["error_message"],
+            "package_name": row["package_name"],
+            "cleanup_status": row["cleanup_status"],
+            "environment": json.loads(row["environment_json"]),
+            "summary": (
+                json.loads(row["summary_json"]) if row["summary_json"] else None
+            ),
+            "started_at": row["started_at"],
+            "completed_at": row["completed_at"],
+            "collectors": collectors,
+            "events": events,
+            "artifacts": artifacts,
+        }
+    return result
+
+
 def _tool_records(
     connection: sqlite3.Connection,
     sample_ids: list[str],
@@ -237,6 +334,7 @@ def _build_source_snapshot(
         case = _case_row(connection, case_id)
         samples = _selected_samples(connection, case_id, sample_ids)
         static_jobs = _latest_static_jobs(connection, sample_ids)
+        dynamic_runs = _latest_dynamic_runs(connection, sample_ids)
         custody = [
             dict(row)
             for row in connection.execute(
@@ -276,9 +374,19 @@ def _build_source_snapshot(
     report_samples: list[dict[str, Any]] = []
     findings: list[dict[str, Any]] = []
     next_steps: set[str] = set()
+    dynamic_screenshots: list[dict[str, Any]] = []
+    dynamic_evidence_available = False
     for sample in samples:
         job = static_jobs.get(sample["id"])
         result = job.get("result") if job else None
+        dynamic_run = dynamic_runs.get(sample["id"])
+        runtime_available = bool(
+            dynamic_run
+            and (dynamic_run["events"] or dynamic_run["artifacts"])
+        )
+        dynamic_evidence_available = (
+            dynamic_evidence_available or runtime_available
+        )
         finding_sample = finding_samples.get(sample["id"])
         risk = finding_sample.get("snapshot") if finding_sample else None
         if risk:
@@ -303,22 +411,57 @@ def _build_source_snapshot(
             limitations.append(
                 f"{sample['apk_filename']}: {job['partial_reason']}"
             )
-        if sample["dynamic_status"] == "not_started":
+        if dynamic_run and dynamic_run["status"] == "partial":
+            limitations.append(
+                f"{sample['apk_filename']}: the latest dynamic run was "
+                "partial; only preserved observations are reported."
+            )
+        elif dynamic_run and dynamic_run["status"] in {
+            "failed",
+            "cancelled",
+            "timed_out",
+        }:
+            limitations.append(
+                f"{sample['apk_filename']}: the latest dynamic run ended "
+                f"{dynamic_run['status']}; preserved evidence may be incomplete."
+            )
+        elif sample["dynamic_status"] == "not_started":
             limitations.append(
                 f"{sample['apk_filename']}: no dynamic analysis was performed; "
                 "runtime behavior is not reported."
             )
-        elif sample["dynamic_status"] in {"partial", "failed"}:
+        elif sample["dynamic_status"] in {"partial", "failed"} and not runtime_available:
             limitations.append(
                 f"{sample['apk_filename']}: dynamic analysis status is "
-                f"{sample['dynamic_status']}; no runtime record is available "
-                "in this phase."
+                f"{sample['dynamic_status']}; no preserved runtime record is available."
             )
-        elif sample["dynamic_status"] == "completed":
+        elif sample["dynamic_status"] == "completed" and not runtime_available:
             limitations.append(
                 f"{sample['apk_filename']}: dynamic status is completed, but "
                 "no preserved runtime observations are available."
             )
+        if dynamic_run:
+            network_events = [
+                event
+                for event in dynamic_run["events"]
+                if event["category"] == "network"
+            ]
+            if network_events:
+                limitations.append(
+                    f"{sample['apk_filename']}: network capture records visible "
+                    "destinations and DNS; encrypted or certificate-pinned "
+                    "payload content may remain unavailable."
+                )
+            for artifact in dynamic_run["artifacts"]:
+                if artifact["artifact_type"] == "screenshot":
+                    dynamic_screenshots.append(
+                        {
+                            **artifact,
+                            "sample_id": sample["id"],
+                            "apk_filename": sample["apk_filename"],
+                            "run_id": dynamic_run["id"],
+                        }
+                    )
         report_samples.append(
             {
                 "id": sample["id"],
@@ -350,8 +493,14 @@ def _build_source_snapshot(
                     "signature": result.get("signature") if result else None,
                 },
                 "dynamic_analysis": {
-                    "status": sample["dynamic_status"],
-                    "evidence_available": False,
+                    "status": (
+                        dynamic_run["status"]
+                        if dynamic_run
+                        else sample["dynamic_status"]
+                    ),
+                    "evidence_label": "Observed in sandbox",
+                    "evidence_available": runtime_available,
+                    "run": dynamic_run,
                 },
                 "risk": risk,
             }
@@ -411,7 +560,7 @@ def _build_source_snapshot(
             "sample_ids": sample_ids,
             "static_evidence_label": "Possible capability from static analysis",
             "dynamic_evidence_label": "Observed behavior only when preserved",
-            "dynamic_evidence_available": False,
+            "dynamic_evidence_available": dynamic_evidence_available,
         },
         "samples": report_samples,
         "findings": findings,
@@ -422,6 +571,8 @@ def _build_source_snapshot(
         "supporting_evidence": supporting,
         "tools": tools,
     }
+    if dynamic_screenshots:
+        snapshot["dynamic_screenshots"] = dynamic_screenshots
     sandbox_environment = sandbox_environment_snapshot(settings.database_path)
     if sandbox_environment is not None:
         snapshot["sandbox_environment"] = sandbox_environment
@@ -761,6 +912,69 @@ def _render_pdf(
             )
         )
 
+    story.append(Paragraph("Observed sandbox behavior", styles["heading"]))
+    runtime_rows = [
+        [
+            _paragraph("APK", styles["small"]),
+            _paragraph("Category", styles["small"]),
+            _paragraph("Observation", styles["small"]),
+            _paragraph("Confidence", styles["small"]),
+        ]
+    ]
+    for sample in snapshot["samples"]:
+        run = sample["dynamic_analysis"].get("run")
+        for event in run["events"] if run else []:
+            detail = ", ".join(
+                f"{key}: {value}" for key, value in event["detail"].items()
+            )
+            runtime_rows.append(
+                [
+                    _paragraph(sample["apk_filename"], styles["small"]),
+                    _paragraph(event["category"].replace("_", " "), styles["small"]),
+                    _paragraph(
+                        f"{event['event_type'].replace('_', ' ')}. {detail}",
+                        styles["small"],
+                    ),
+                    _paragraph(event["confidence"], styles["small"]),
+                ]
+            )
+    if len(runtime_rows) > 1:
+        runtime_table = Table(
+            runtime_rows,
+            colWidths=[38 * mm, 28 * mm, 72 * mm, 20 * mm],
+            repeatRows=1,
+        )
+        runtime_table.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#155b7b")),
+                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                    ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#d7e1e4")),
+                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 4),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+                    ("TOPPADDING", (0, 0), (-1, -1), 4),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                ]
+            )
+        )
+        story.append(runtime_table)
+        story.append(
+            _paragraph(
+                "These records were observed during bounded sandbox execution. "
+                "They do not establish who operated or controlled the app.",
+                styles["small"],
+            )
+        )
+    else:
+        story.append(
+            _paragraph(
+                "No preserved runtime observations were available for the "
+                "selected scope.",
+                styles["normal"],
+            )
+        )
+
     story.append(Paragraph("Limitations", styles["heading"]))
     if snapshot["limitations"]:
         for limitation in snapshot["limitations"]:
@@ -926,6 +1140,23 @@ def _render_html(
         """
         for item in snapshot["indicators"]
     )
+    runtime_rows = "".join(
+        f"""
+        <tr>
+          <td>{_html_value(sample["apk_filename"])}</td>
+          <td>{_html_value(event["category"])}</td>
+          <td>{_html_value(event["event_type"])}</td>
+          <td><code>{_html_value(json.dumps(event["detail"], sort_keys=True))}</code></td>
+          <td>{_html_value(event["confidence"])}</td>
+        </tr>
+        """
+        for sample in snapshot["samples"]
+        for event in (
+            sample["dynamic_analysis"]["run"]["events"]
+            if sample["dynamic_analysis"]["run"]
+            else []
+        )
+    )
     limitation_items = "".join(
         f"<li>{_html_value(item)}</li>" for item in snapshot["limitations"]
     )
@@ -1013,6 +1244,12 @@ def _render_html(
     <h2>Indicators and attribution leads</h2>
     <table><thead><tr><th>Type</th><th>Value</th><th>Category</th><th>Context</th><th>Identity records</th></tr></thead>
     <tbody>{indicator_rows or '<tr><td colspan="5">No indicators available.</td></tr>'}</tbody></table>
+  </section>
+  <section>
+    <h2>Observed sandbox behavior</h2>
+    <p class="label">Observed in sandbox</p>
+    <table><thead><tr><th>APK</th><th>Category</th><th>Observation</th><th>Detail</th><th>Confidence</th></tr></thead>
+    <tbody>{runtime_rows or '<tr><td colspan="5">No preserved runtime observations available.</td></tr>'}</tbody></table>
   </section>
   <section><h2>Limitations</h2><ul>{limitation_items or "<li>No recorded limitations.</li>"}</ul></section>
   <section>

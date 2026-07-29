@@ -48,4 +48,8 @@ describe("feature registry", () => {
   it("routes a selected case through Reports", () => {
     expect(findFeature("/reports/case-123")?.id).toBe("reports");
   });
+
+  it("routes automated runs through the Dynamic Sandbox feature", () => {
+    expect(findFeature("/sandbox/runs/sample-123")?.id).toBe("sandbox");
+  });
 });

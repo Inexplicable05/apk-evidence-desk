@@ -767,6 +767,125 @@ def _migration_009(connection: sqlite3.Connection) -> None:
     )
 
 
+def _migration_010(connection: sqlite3.Connection) -> None:
+    connection.execute(
+        """
+        CREATE TABLE dynamic_runs (
+            id TEXT PRIMARY KEY,
+            sample_id TEXT NOT NULL,
+            sandbox_profile_id TEXT NOT NULL,
+            status TEXT NOT NULL
+                CHECK (
+                    status IN (
+                        'queued', 'preparing', 'running', 'collecting',
+                        'completed', 'partial', 'failed', 'cancelled',
+                        'timed_out'
+                    )
+                ),
+            progress INTEGER NOT NULL DEFAULT 0
+                CHECK (progress BETWEEN 0 AND 100),
+            message TEXT NOT NULL,
+            error_code TEXT,
+            error_message TEXT,
+            package_name TEXT NOT NULL,
+            launcher_activity TEXT,
+            run_timeout_seconds INTEGER NOT NULL CHECK (run_timeout_seconds > 0),
+            artifact_limit_bytes INTEGER NOT NULL CHECK (artifact_limit_bytes > 0),
+            cleanup_status TEXT NOT NULL DEFAULT 'pending'
+                CHECK (
+                    cleanup_status IN (
+                        'pending', 'restoring', 'restored', 'failed'
+                    )
+                ),
+            environment_json TEXT NOT NULL,
+            summary_json TEXT,
+            created_at TEXT NOT NULL,
+            started_at TEXT,
+            completed_at TEXT,
+            FOREIGN KEY (sample_id) REFERENCES samples (id) ON DELETE RESTRICT,
+            FOREIGN KEY (sandbox_profile_id)
+                REFERENCES sandbox_profiles (id) ON DELETE RESTRICT
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE TABLE dynamic_collectors (
+            id TEXT PRIMARY KEY,
+            run_id TEXT NOT NULL,
+            collector_name TEXT NOT NULL,
+            status TEXT NOT NULL
+                CHECK (
+                    status IN (
+                        'pending', 'running', 'completed', 'partial', 'failed'
+                    )
+                ),
+            detail TEXT NOT NULL,
+            started_at TEXT,
+            completed_at TEXT,
+            FOREIGN KEY (run_id)
+                REFERENCES dynamic_runs (id) ON DELETE RESTRICT,
+            UNIQUE (run_id, collector_name)
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE TABLE dynamic_events (
+            id TEXT PRIMARY KEY,
+            run_id TEXT NOT NULL,
+            event_type TEXT NOT NULL,
+            category TEXT NOT NULL,
+            source TEXT NOT NULL,
+            confidence TEXT NOT NULL
+                CHECK (confidence IN ('low', 'medium', 'high')),
+            claim_label TEXT NOT NULL DEFAULT 'Observed in sandbox',
+            detail_json TEXT NOT NULL,
+            observed_at TEXT NOT NULL,
+            FOREIGN KEY (run_id)
+                REFERENCES dynamic_runs (id) ON DELETE RESTRICT
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE TABLE dynamic_artifacts (
+            id TEXT PRIMARY KEY,
+            run_id TEXT NOT NULL,
+            artifact_type TEXT NOT NULL,
+            filename TEXT NOT NULL,
+            evidence_path TEXT NOT NULL,
+            mime_type TEXT NOT NULL,
+            sha256 TEXT NOT NULL,
+            file_size INTEGER NOT NULL CHECK (file_size >= 0),
+            claim_label TEXT NOT NULL DEFAULT 'Observed in sandbox',
+            created_at TEXT NOT NULL,
+            FOREIGN KEY (run_id)
+                REFERENCES dynamic_runs (id) ON DELETE RESTRICT,
+            UNIQUE (run_id, artifact_type, filename)
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE INDEX idx_dynamic_runs_sample
+        ON dynamic_runs (sample_id, created_at DESC)
+        """
+    )
+    connection.execute(
+        """
+        CREATE INDEX idx_dynamic_events_run
+        ON dynamic_events (run_id, category, observed_at)
+        """
+    )
+    connection.execute(
+        """
+        CREATE INDEX idx_dynamic_artifacts_run
+        ON dynamic_artifacts (run_id, artifact_type)
+        """
+    )
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     (1, "create_audit_log", _migration_001),
     (2, "create_cases_and_samples", _migration_002),
@@ -777,6 +896,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     (7, "add_indicators_and_attribution_leads", _migration_007),
     (8, "add_versioned_reports_and_exports", _migration_008),
     (9, "add_dynamic_sandbox_readiness", _migration_009),
+    (10, "add_automated_dynamic_runs", _migration_010),
 )
 
 

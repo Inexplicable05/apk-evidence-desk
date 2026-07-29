@@ -9,6 +9,7 @@ import {
   LockKeyhole,
   MemoryStick,
   Network,
+  MonitorPlay,
   RefreshCw,
   RotateCcw,
   ServerCog,
@@ -37,6 +38,7 @@ import type {
 interface SandboxReadinessProps {
   apiBaseUrl: string | null;
   serviceError: string | null;
+  onOpenRuns: () => void;
 }
 
 const DATE_FORMAT = new Intl.DateTimeFormat(undefined, {
@@ -175,7 +177,8 @@ function ProfileOption({
 
 export function SandboxReadiness({
   apiBaseUrl,
-  serviceError
+  serviceError,
+  onOpenRuns
 }: SandboxReadinessProps) {
   const [workspace, setWorkspace] = useState<SandboxWorkspace | null>(null);
   const [loading, setLoading] = useState(true);
@@ -349,6 +352,21 @@ export function SandboxReadiness({
 
   return (
     <div className="sandbox-page">
+      <div className="sandbox-mode-tabs" role="tablist" aria-label="Sandbox mode">
+        <button type="button" role="tab" aria-selected="true">
+          <ShieldCheck aria-hidden="true" />
+          Readiness
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected="false"
+          onClick={onOpenRuns}
+        >
+          <MonitorPlay aria-hidden="true" />
+          Automated runs
+        </button>
+      </div>
       <header className="page-header sandbox-header">
         <div>
           <p className="eyebrow">DYNAMIC SANDBOX READINESS</p>

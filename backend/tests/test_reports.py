@@ -350,6 +350,114 @@ def test_report_generation_creates_hashed_immutable_exports(
     assert versions[1]["availability"] == "superseded"
 
 
+def test_report_includes_only_preserved_dynamic_observations(
+    tmp_path: Path,
+) -> None:
+    settings = _settings(tmp_path)
+    case_id, sample_id = _seed_report_case(settings)
+    timestamp = datetime.now(UTC).isoformat()
+    screenshot = settings.evidence_directory / case_id / "dynamic-startup.png"
+    screenshot.write_bytes(b"\x89PNG\r\n\x1a\npreserved")
+    with connect(settings.database_path) as connection:
+        connection.execute(
+            """
+            INSERT INTO sandbox_profiles (
+                id, avd_name, config_path, system_image, android_api,
+                architecture, is_selected, approved_at,
+                clean_snapshot_name, clean_snapshot_verified_at,
+                baseline_package_fingerprint, created_at, updated_at
+            )
+            VALUES (
+                'profile-report', 'OfficerSandbox', 'config.ini',
+                'system-images/android-35/google_apis/x86_64/', '35',
+                'x86_64', 1, ?, 'apk-evidence-clean', ?, ?, ?, ?
+            )
+            """,
+            (timestamp, timestamp, "f" * 64, timestamp, timestamp),
+        )
+        connection.execute(
+            """
+            INSERT INTO dynamic_runs (
+                id, sample_id, sandbox_profile_id, status, progress,
+                message, package_name, launcher_activity,
+                run_timeout_seconds, artifact_limit_bytes, cleanup_status,
+                environment_json, summary_json, created_at, started_at,
+                completed_at
+            )
+            VALUES (
+                'run-report', ?, 'profile-report', 'partial', 100,
+                'Preserved partial observations.', 'org.example.evidence',
+                'org.example.MainActivity', 90, 536870912, 'restored',
+                ?, ?, ?, ?, ?
+            )
+            """,
+            (
+                sample_id,
+                json.dumps({"sandbox_profile": "OfficerSandbox"}),
+                json.dumps({"partial_reasons": ["Bounded observation ended."]}),
+                timestamp,
+                timestamp,
+                timestamp,
+            ),
+        )
+        connection.execute(
+            """
+            INSERT INTO dynamic_events (
+                id, run_id, event_type, category, source, confidence,
+                detail_json, observed_at
+            )
+            VALUES (
+                'event-report', 'run-report', 'dns_query', 'network',
+                'network_pcap', 'high', ?, ?
+            )
+            """,
+            (json.dumps({"query": "runtime.example.org"}), timestamp),
+        )
+        connection.execute(
+            """
+            INSERT INTO dynamic_artifacts (
+                id, run_id, artifact_type, filename, evidence_path,
+                mime_type, sha256, file_size, created_at
+            )
+            VALUES (
+                'dynamic-artifact-report', 'run-report', 'screenshot',
+                'dynamic-startup.png', ?, 'image/png', ?, ?, ?
+            )
+            """,
+            (
+                str(screenshot),
+                hashlib.sha256(screenshot.read_bytes()).hexdigest(),
+                screenshot.stat().st_size,
+                timestamp,
+            ),
+        )
+        connection.execute(
+            """
+            UPDATE samples
+            SET dynamic_status = 'partial'
+            WHERE id = ?
+            """,
+            (sample_id,),
+        )
+
+    report = generate_report(settings, case_id, [sample_id])
+    files = {item["file_type"]: Path(item["local_path"]) for item in report["files"]}
+    snapshot = json.loads(files["snapshot_json"].read_text(encoding="utf-8"))
+    dynamic = snapshot["samples"][0]["dynamic_analysis"]
+
+    assert snapshot["scope"]["dynamic_evidence_available"] is True
+    assert dynamic["evidence_label"] == "Observed in sandbox"
+    assert dynamic["run"]["events"][0]["detail"]["query"] == "runtime.example.org"
+    assert dynamic["run"]["cleanup_status"] == "restored"
+    assert snapshot["dynamic_screenshots"][0]["sha256"] == hashlib.sha256(
+        screenshot.read_bytes()
+    ).hexdigest()
+    html_text = files["technical_html"].read_text(encoding="utf-8")
+    assert "runtime.example.org" in html_text
+    assert "Observed in sandbox" in html_text
+    assert any("certificate-pinned" in item for item in snapshot["limitations"])
+
+
 def test_report_review_changes_mark_latest_version_outdated(
     tmp_path: Path,
 ) -> None:

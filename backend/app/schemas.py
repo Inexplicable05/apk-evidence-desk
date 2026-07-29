@@ -594,3 +594,93 @@ class SandboxResetJobResponse(BaseModel):
     error_message: str | None
     created_at: datetime
     completed_at: datetime | None
+
+
+class DynamicCollectorResponse(BaseModel):
+    name: str
+    status: Literal["pending", "running", "completed", "partial", "failed"]
+    detail: str
+    started_at: datetime | None
+    completed_at: datetime | None
+
+
+class DynamicEventResponse(BaseModel):
+    id: str
+    event_type: str
+    category: str
+    source: str
+    confidence: Literal["low", "medium", "high"]
+    claim_label: Literal["Observed in sandbox"]
+    detail: dict[str, Any]
+    observed_at: datetime
+
+
+class DynamicArtifactResponse(BaseModel):
+    id: str
+    artifact_type: str
+    filename: str
+    local_path: str
+    mime_type: str
+    sha256: str
+    file_size: int = Field(ge=0)
+    claim_label: Literal["Observed in sandbox"]
+    created_at: datetime
+
+
+class DynamicRunResponse(BaseModel):
+    id: str
+    sample_id: str
+    status: Literal[
+        "queued",
+        "preparing",
+        "running",
+        "collecting",
+        "completed",
+        "partial",
+        "failed",
+        "cancelled",
+        "timed_out",
+    ]
+    progress: int = Field(ge=0, le=100)
+    message: str
+    error_code: str | None
+    error_message: str | None
+    package_name: str
+    launcher_activity: str | None
+    run_timeout_seconds: int = Field(gt=0)
+    artifact_limit_bytes: int = Field(gt=0)
+    cleanup_status: Literal["pending", "restoring", "restored", "failed"]
+    environment: dict[str, Any]
+    summary: dict[str, Any] | None
+    created_at: datetime
+    started_at: datetime | None
+    completed_at: datetime | None
+    collectors: list[DynamicCollectorResponse]
+    events: list[DynamicEventResponse]
+    artifacts: list[DynamicArtifactResponse]
+
+
+class DynamicSampleResponse(BaseModel):
+    sample_id: str
+    case_id: str
+    case_number: str
+    case_title: str
+    apk_filename: str
+    sha256: str
+    static_status: AnalysisStepStatus
+    dynamic_status: AnalysisStepStatus
+    runs: list[DynamicRunResponse]
+
+
+class DynamicWorkspaceSummaryResponse(BaseModel):
+    sample_count: int = Field(ge=0)
+    run_count: int = Field(ge=0)
+    active_count: int = Field(ge=0)
+    observed_event_count: int = Field(ge=0)
+
+
+class DynamicWorkspaceResponse(BaseModel):
+    sandbox_state: SandboxState
+    installation_enabled: bool
+    samples: list[DynamicSampleResponse]
+    summary: DynamicWorkspaceSummaryResponse

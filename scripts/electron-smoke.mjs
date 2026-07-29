@@ -706,12 +706,99 @@ try {
     };
   });
 
-  await window.getByRole("button", { name: /^Evidence Graph/ }).click();
+  await window.getByRole("tab", { name: "Automated runs" }).click();
   await window
-    .getByText("To be built in Phase 12: Evidence Graph and Correlation.")
+    .getByRole("heading", { name: "Automated dynamic runs" })
+    .waitFor();
+  await window
+    .getByRole("heading", { name: "Execution blocked" })
+    .waitFor();
+
+  await window.setViewportSize({ width: 1280, height: 820 });
+  await window.screenshot({
+    path: path.join(artifactDirectory, "phase-10-dynamic-runs-blocked.png")
+  });
+
+  const dynamicMetrics = await window.evaluate(() => {
+    const startButton = [...document.querySelectorAll("button")].find(
+      (candidate) =>
+        candidate.textContent?.trim() === "Start automated run"
+    );
+    return {
+      viewportWidth: document.documentElement.clientWidth,
+      documentWidth: document.documentElement.scrollWidth,
+      workspaceWidth:
+        document.querySelector(".dynamic-workspace")?.clientWidth ?? 0,
+      workspaceScrollWidth:
+        document.querySelector(".dynamic-workspace")?.scrollWidth ?? 0,
+      executionBlocked:
+        document.body.textContent?.includes("Execution blocked"),
+      honestEmptyState:
+        document.body.textContent?.includes("No automated runs"),
+      startDisabled: Boolean(startButton?.disabled)
+    };
+  });
+  if (
+    dynamicMetrics.documentWidth > dynamicMetrics.viewportWidth ||
+    dynamicMetrics.workspaceScrollWidth > dynamicMetrics.workspaceWidth ||
+    !dynamicMetrics.executionBlocked ||
+    !dynamicMetrics.honestEmptyState ||
+    !dynamicMetrics.startDisabled
+  ) {
+    throw new Error(
+      `Dynamic run viewport or blocked-state failure: ${JSON.stringify(dynamicMetrics)}`
+    );
+  }
+
+  await window.setViewportSize({ width: 960, height: 640 });
+  await window
+    .getByRole("heading", { name: "No automated runs" })
+    .scrollIntoViewIfNeeded();
+  await window.screenshot({
+    path: path.join(artifactDirectory, "phase-10-dynamic-runs-minimum.png")
+  });
+
+  const dynamicRun = await window.evaluate(async (sampleId) => {
+    const backend = await window.apkAnalysis.getBackendState();
+    const [workspaceResponse, createResponse] = await Promise.all([
+      fetch(`${backend.apiBaseUrl}/api/v1/dynamic-runs`),
+      fetch(
+        `${backend.apiBaseUrl}/api/v1/dynamic-runs/samples/${sampleId}`,
+        { method: "POST" }
+      )
+    ]);
+    const workspace = await workspaceResponse.json();
+    if (
+      !workspaceResponse.ok ||
+      workspace.sandbox_state !== "blocked" ||
+      workspace.installation_enabled ||
+      workspace.summary.run_count !== 0 ||
+      createResponse.status !== 409
+    ) {
+      throw new Error(
+        "The Phase 10 API did not enforce the sandbox execution gate."
+      );
+    }
+    return {
+      state: workspace.sandbox_state,
+      samples: workspace.summary.sample_count,
+      runs: workspace.summary.run_count,
+      createStatus: createResponse.status
+    };
+  }, staticRun.sampleId);
+  const expectedConflictIndex = rendererErrors.findIndex((message) =>
+    message.includes("status of 409 (Conflict)")
+  );
+  if (expectedConflictIndex >= 0) {
+    rendererErrors.splice(expectedConflictIndex, 1);
+  }
+
+  await window.getByRole("button", { name: /^Guided Dynamic/ }).click();
+  await window
+    .getByText("To be built in Phase 11: Guided Dynamic Run.")
     .waitFor();
   await window.screenshot({
-    path: path.join(artifactDirectory, "phase-09-future-feature-guard.png")
+    path: path.join(artifactDirectory, "phase-10-future-feature-guard.png")
   });
 
   const databasePath = path.join(
@@ -751,13 +838,16 @@ try {
           "artifacts/phase-08-report-files.png",
           "artifacts/phase-09-sandbox-overview.png",
           "artifacts/phase-09-repair-guidance.png",
-          "artifacts/phase-09-future-feature-guard.png"
+          "artifacts/phase-10-dynamic-runs-blocked.png",
+          "artifacts/phase-10-dynamic-runs-minimum.png",
+          "artifacts/phase-10-future-feature-guard.png"
         ],
         staticStatus: staticRun.status,
         findings: findingRun,
         indicators: indicatorRun,
         reports: reportRun,
-        sandbox: sandboxRun
+        sandbox: sandboxRun,
+        dynamic: dynamicRun
       },
       null,
       2

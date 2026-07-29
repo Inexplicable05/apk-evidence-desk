@@ -4,6 +4,7 @@ import { AppErrorBoundary } from "./components/AppErrorBoundary";
 import { CaseDashboard } from "./components/CaseDashboard";
 import { CaseIntake } from "./components/CaseIntake";
 import { CaseWorkspace } from "./components/CaseWorkspace";
+import { DynamicRunsWorkspace } from "./components/DynamicRunsWorkspace";
 import { FindingsReview } from "./components/FindingsReview";
 import { IndicatorsWorkspace } from "./components/IndicatorsWorkspace";
 import { ReportsWorkspace } from "./components/ReportsWorkspace";
@@ -14,6 +15,7 @@ import { SystemOverview } from "./components/SystemOverview";
 import { UnavailableFeature } from "./components/UnavailableFeature";
 import {
   caseIdFromPath,
+  dynamicSampleIdFromPath,
   findingSampleIdFromPath,
   findFeature,
   indicatorSampleIdFromPath,
@@ -32,6 +34,7 @@ function Workspace() {
   const findingSampleId = findingSampleIdFromPath(currentPath);
   const indicatorSampleId = indicatorSampleIdFromPath(currentPath);
   const reportCaseId = reportCaseIdFromPath(currentPath);
+  const dynamicSampleId = dynamicSampleIdFromPath(currentPath);
 
   useEffect(() => {
     document.querySelector<HTMLElement>(".content")?.scrollTo(0, 0);
@@ -83,6 +86,9 @@ function Workspace() {
         }
         onOpenReports={(caseId) =>
           navigate(`/reports/${encodeURIComponent(caseId)}`)
+        }
+        onOpenDynamic={(sampleId) =>
+          navigate(`/sandbox/runs/${encodeURIComponent(sampleId)}`)
         }
       />
     );
@@ -177,10 +183,21 @@ function Workspace() {
       />
     );
   } else if (feature?.id === "sandbox") {
-    content = (
+    content = currentPath.startsWith("/sandbox/runs") ? (
+      <DynamicRunsWorkspace
+        apiBaseUrl={system.backend.apiBaseUrl}
+        serviceError={system.error}
+        initialSampleId={dynamicSampleId}
+        onOpenReadiness={() => navigate("/sandbox")}
+        onSelectSample={(sampleId) =>
+          navigate(`/sandbox/runs/${encodeURIComponent(sampleId)}`)
+        }
+      />
+    ) : (
       <SandboxReadiness
         apiBaseUrl={system.backend.apiBaseUrl}
         serviceError={system.error}
+        onOpenRuns={() => navigate("/sandbox/runs")}
       />
     );
   } else if (feature && !feature.available) {
