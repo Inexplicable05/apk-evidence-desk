@@ -42,6 +42,7 @@ describe("CaseWorkspace", () => {
         serviceError={null}
         caseId="case-1"
         onBack={vi.fn()}
+        onAnalyzeSample={vi.fn()}
       />
     );
 

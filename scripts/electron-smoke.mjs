@@ -126,14 +126,125 @@ try {
     );
   }
 
+  const fixturePath = path.join(
+    projectRoot,
+    "backend",
+    "tests",
+    "fixtures",
+    "TestActivity_signed_both.apk"
+  );
+  const staticRun = await window.evaluate(async (apkPath) => {
+    const backend = await window.apkAnalysis.getBackendState();
+    if (!backend.apiBaseUrl) {
+      throw new Error("The local API URL is unavailable.");
+    }
+    const intakeResponse = await fetch(`${backend.apiBaseUrl}/api/v1/intakes`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        case_number: "SMOKE-PHASE-04",
+        title: "Core static analysis smoke test",
+        officer_name: "Automated verification",
+        agency_unit: null,
+        source_description: "Official Androguard benign test fixture.",
+        case_notes: null,
+        legal_authorization: null,
+        collection_timezone: "UTC",
+        apk_path: apkPath,
+        attachments: []
+      })
+    });
+    let intake = await intakeResponse.json();
+    for (let attempt = 0; attempt < 200; attempt += 1) {
+      if (
+        ["completed", "failed", "cancelled", "duplicate"].includes(
+          intake.status
+        )
+      ) {
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      intake = await fetch(
+        `${backend.apiBaseUrl}/api/v1/intakes/${intake.id}`
+      ).then((response) => response.json());
+    }
+    if (intake.status !== "completed") {
+      throw new Error(`Smoke intake failed: ${JSON.stringify(intake)}`);
+    }
+
+    const staticResponse = await fetch(
+      `${backend.apiBaseUrl}/api/v1/static-analysis/samples/${intake.result.sample_id}/jobs`,
+      { method: "POST" }
+    );
+    let staticJob = await staticResponse.json();
+    for (let attempt = 0; attempt < 400; attempt += 1) {
+      if (
+        ["partial", "completed", "failed", "cancelled"].includes(
+          staticJob.status
+        )
+      ) {
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      staticJob = await fetch(
+        `${backend.apiBaseUrl}/api/v1/static-analysis/jobs/${staticJob.id}`
+      ).then((response) => response.json());
+    }
+    if (!["partial", "completed"].includes(staticJob.status)) {
+      throw new Error(
+        `Static-analysis smoke failed: ${JSON.stringify(staticJob)}`
+      );
+    }
+    return {
+      sampleId: intake.result.sample_id,
+      status: staticJob.status
+    };
+  }, fixturePath);
+
   await window
     .getByRole("button", { name: /^Static Analysis/ })
     .click();
   await window
-    .getByText("To be built in Phase 04: Core Static Analysis.")
+    .getByText("tests.androguard", { exact: true })
+    .waitFor({ timeout: 30_000 });
+  await window.setViewportSize({ width: 1280, height: 820 });
+  await window.screenshot({
+    path: path.join(artifactDirectory, "phase-04-static-overview.png")
+  });
+
+  const staticMetrics = await window.evaluate(() => ({
+    viewportWidth: document.documentElement.clientWidth,
+    documentWidth: document.documentElement.scrollWidth,
+    tabOverflow: [...document.querySelectorAll(".result-tabs button")].some(
+      (button) => button.scrollWidth > button.clientWidth
+    )
+  }));
+  if (
+    staticMetrics.documentWidth > staticMetrics.viewportWidth ||
+    staticMetrics.tabOverflow
+  ) {
+    throw new Error(
+      `Static-analysis viewport failure: ${JSON.stringify(staticMetrics)}`
+    );
+  }
+
+  await window.setViewportSize({ width: 960, height: 640 });
+  await window
+    .getByRole("tab", { name: /Developer signature/ })
+    .click();
+  await window
+    .getByText("Signing certificate", { exact: true })
     .waitFor();
   await window.screenshot({
-    path: path.join(artifactDirectory, "phase-03-future-feature-guard.png")
+    path: path.join(artifactDirectory, "phase-04-static-signature.png")
+  });
+
+  await window.getByRole("button", { name: /^Findings/ }).click();
+  await window
+    .getByText("To be built in Phase 06: Findings and Risk Review.")
+    .waitFor();
+  await window.screenshot({
+    path: path.join(artifactDirectory, "phase-04-future-feature-guard.png")
   });
 
   const databasePath = path.join(
@@ -160,8 +271,11 @@ try {
           "artifacts/phase-02-cases-empty.png",
           "artifacts/phase-02-cases-minimum-viewport.png",
           "artifacts/phase-03-apk-intake.png",
-          "artifacts/phase-03-future-feature-guard.png"
-        ]
+          "artifacts/phase-04-static-overview.png",
+          "artifacts/phase-04-static-signature.png",
+          "artifacts/phase-04-future-feature-guard.png"
+        ],
+        staticStatus: staticRun.status
       },
       null,
       2

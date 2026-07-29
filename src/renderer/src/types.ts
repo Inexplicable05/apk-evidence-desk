@@ -158,6 +158,134 @@ export interface IntakeJob {
   result: IntakeResult | null;
 }
 
+export interface StaticIdentity {
+  app_name: string | null;
+  package_name: string;
+  version_name: string | null;
+  version_code: string | null;
+  minimum_sdk: string | null;
+  target_sdk: string | null;
+  main_activity: string | null;
+  architectures: string[];
+  dex_files: string[];
+  native_libraries: string[];
+  claim_label: "Found in APK";
+}
+
+export interface StaticCertificate {
+  sha256: string;
+  sha1: string;
+  subject: string;
+  issuer: string;
+  serial_number: string;
+  signature_algorithm: string;
+  hash_algorithm: string;
+  valid_from: string;
+  valid_until: string;
+  debug_certificate: boolean;
+  claim_label: "Found in APK";
+}
+
+export interface StaticPermission {
+  name: string;
+  short_name: string;
+  group: string;
+  risk: "high" | "medium" | "standard";
+  explanation: string;
+  claim_label: "Requested by APK";
+}
+
+export interface StaticIntentFilter {
+  actions: string[];
+  categories: string[];
+  data: Record<string, string>[];
+}
+
+export interface StaticComponent {
+  kind: string;
+  name: string;
+  exported: boolean | null;
+  exported_basis: string;
+  permission: string | null;
+  intent_filters: StaticIntentFilter[];
+  deep_links: Record<string, string>[];
+  claim_label: "Found in APK";
+}
+
+export interface StaticBehavior {
+  id: string;
+  label: string;
+  evidence: string[];
+  claim_label: "Found in APK" | "Requested by APK";
+}
+
+export interface StaticResult {
+  tool: { name: string; version: string };
+  identity: StaticIdentity;
+  signature: {
+    signed: boolean;
+    detected_schemes: Record<string, boolean | null>;
+    integrity_verification: {
+      status: "verified" | "failed" | "not_available";
+      tool: string;
+      detail: string;
+      schemes: Record<string, boolean>;
+    };
+    certificates: StaticCertificate[];
+    claim_label: "Found in APK";
+  };
+  permissions: StaticPermission[];
+  components: StaticComponent[];
+  behaviors: StaticBehavior[];
+  configuration: {
+    debuggable: boolean | null;
+    allow_backup: boolean | null;
+    uses_cleartext_traffic: boolean | null;
+    network_security_config: string | null;
+  };
+  partial_reasons: string[];
+}
+
+export type StaticJobStatus =
+  | "queued"
+  | "running"
+  | "partial"
+  | "completed"
+  | "failed"
+  | "cancelled";
+
+export interface StaticJob {
+  id: string;
+  sample_id: string;
+  status: StaticJobStatus;
+  progress: number;
+  message: string;
+  error_code: string | null;
+  partial_reason: string | null;
+  tool_name: string;
+  tool_version: string | null;
+  created_at: string;
+  started_at: string | null;
+  completed_at: string | null;
+  result: StaticResult | null;
+}
+
+export interface StaticSample {
+  sample_id: string;
+  case_id: string;
+  case_number: string;
+  case_title: string;
+  apk_filename: string;
+  sha256: string;
+  file_size: number | null;
+  static_status: AnalysisStepStatus;
+  latest_job: StaticJob | null;
+}
+
+export interface StaticSampleListResponse {
+  samples: StaticSample[];
+}
+
 export interface ElectronBridge {
   getBackendState: () => Promise<BackendState>;
   restartBackend: () => Promise<BackendState>;

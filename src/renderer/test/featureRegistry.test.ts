@@ -7,7 +7,8 @@ describe("feature registry", () => {
     expect(available.map((feature) => feature.id)).toEqual([
       "overview",
       "cases",
-      "new-case"
+      "new-case",
+      "static-analysis"
     ]);
   });
 
@@ -24,5 +25,11 @@ describe("feature registry", () => {
 
   it("routes a case workspace through the Cases feature", () => {
     expect(findFeature("/cases/case-123")?.id).toBe("cases");
+  });
+
+  it("routes a selected sample through Static Analysis", () => {
+    expect(findFeature("/static-analysis/sample-123")?.id).toBe(
+      "static-analysis"
+    );
   });
 });

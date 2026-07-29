@@ -31,7 +31,7 @@ FEATURES = (
         "route": "/static-analysis",
         "phase": 4,
         "phase_name": "Core Static Analysis",
-        "available": False,
+        "available": True,
     },
     {
         "id": "findings",

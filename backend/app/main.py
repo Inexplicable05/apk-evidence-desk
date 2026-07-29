@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import argparse
+import shutil
 import sqlite3
 import uuid
 from contextlib import asynccontextmanager
+from importlib.metadata import PackageNotFoundError, version
 from typing import Literal
 
 import uvicorn
@@ -44,6 +46,16 @@ from .schemas import (
     IntakeResultResponse,
     ReadinessItem,
     ReadinessResponse,
+    StaticJobResponse,
+    StaticSampleListResponse,
+)
+from .static_analysis import (
+    StaticAnalysisError,
+    StaticAnalysisManager,
+    StaticJobNotFoundError,
+    StaticSampleNotFoundError,
+    get_static_job,
+    list_static_samples,
 )
 
 
@@ -58,12 +70,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         application.state.settings = current_settings
         application.state.schema_version = schema_version
         application.state.intake_manager = IntakeManager(current_settings)
+        application.state.static_manager = StaticAnalysisManager(
+            current_settings
+        )
         record_event(
             current_settings.database_path,
             "service_started",
             f"schema_version={schema_version}",
         )
         yield
+        application.state.static_manager.shutdown()
         application.state.intake_manager.shutdown()
         record_event(
             current_settings.database_path,
@@ -171,6 +187,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             current_settings.evidence_directory.exists()
             and current_settings.evidence_directory.is_dir()
         )
+        try:
+            androguard_version = version("androguard")
+        except PackageNotFoundError:
+            androguard_version = None
+        apksigner_path = shutil.which("apksigner")
+        if not androguard_version:
+            analysis_status = "blocked"
+            analysis_detail = "Androguard is not installed."
+        elif not apksigner_path:
+            analysis_status = "warning"
+            analysis_detail = (
+                f"Androguard {androguard_version} is ready. apksigner is "
+                "unavailable, so signature integrity checks will be partial."
+            )
+        else:
+            analysis_status = "ready"
+            analysis_detail = (
+                f"Androguard {androguard_version} and apksigner are ready."
+            )
         checks = [
             ReadinessItem(
                 id="local-service",
@@ -201,8 +236,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ReadinessItem(
                 id="analysis-tools",
                 label="Analysis tools",
-                status="not_checked",
-                detail="Tool checks are scheduled for later analysis phases.",
+                status=analysis_status,
+                detail=analysis_detail,
             ),
         ]
         overall = (
@@ -378,6 +413,80 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 status_code=404, detail="The requested intake was not found."
             ) from error
         return intake_response(job)
+
+    @application.get(
+        "/api/v1/static-analysis/samples",
+        response_model=StaticSampleListResponse,
+    )
+    def static_samples() -> StaticSampleListResponse:
+        return StaticSampleListResponse(
+            samples=list_static_samples(current_settings.database_path)
+        )
+
+    @application.post(
+        "/api/v1/static-analysis/samples/{sample_id}/jobs",
+        response_model=StaticJobResponse,
+        status_code=202,
+    )
+    def create_static_job(sample_id: str) -> StaticJobResponse:
+        try:
+            return StaticJobResponse(
+                **application.state.static_manager.create(sample_id)
+            )
+        except StaticSampleNotFoundError as error:
+            raise HTTPException(
+                status_code=404, detail="The requested APK sample was not found."
+            ) from error
+        except StaticAnalysisError as error:
+            raise HTTPException(status_code=409, detail=str(error)) from error
+
+    @application.get(
+        "/api/v1/static-analysis/jobs/{job_id}",
+        response_model=StaticJobResponse,
+    )
+    def static_job_status(job_id: str) -> StaticJobResponse:
+        try:
+            return StaticJobResponse(
+                **get_static_job(current_settings.database_path, job_id)
+            )
+        except StaticJobNotFoundError as error:
+            raise HTTPException(
+                status_code=404,
+                detail="The requested static-analysis job was not found.",
+            ) from error
+
+    @application.delete(
+        "/api/v1/static-analysis/jobs/{job_id}",
+        response_model=StaticJobResponse,
+    )
+    def cancel_static_job(job_id: str) -> StaticJobResponse:
+        try:
+            return StaticJobResponse(
+                **application.state.static_manager.cancel(job_id)
+            )
+        except StaticJobNotFoundError as error:
+            raise HTTPException(
+                status_code=404,
+                detail="The requested static-analysis job was not found.",
+            ) from error
+
+    @application.post(
+        "/api/v1/static-analysis/jobs/{job_id}/retry",
+        response_model=StaticJobResponse,
+        status_code=202,
+    )
+    def retry_static_job(job_id: str) -> StaticJobResponse:
+        try:
+            return StaticJobResponse(
+                **application.state.static_manager.retry(job_id)
+            )
+        except StaticJobNotFoundError as error:
+            raise HTTPException(
+                status_code=404,
+                detail="The requested static-analysis job was not found.",
+            ) from error
+        except StaticAnalysisError as error:
+            raise HTTPException(status_code=409, detail=str(error)) from error
 
     @application.post(
         "/api/v1/audit/events",

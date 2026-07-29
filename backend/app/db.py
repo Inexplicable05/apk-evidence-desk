@@ -175,10 +175,118 @@ def _migration_003(connection: sqlite3.Connection) -> None:
     )
 
 
+def _migration_004(connection: sqlite3.Connection) -> None:
+    connection.execute(
+        """
+        CREATE TABLE static_analysis_jobs (
+            id TEXT PRIMARY KEY,
+            sample_id TEXT NOT NULL,
+            status TEXT NOT NULL
+                CHECK (
+                    status IN (
+                        'queued', 'running', 'partial', 'completed',
+                        'failed', 'cancelled'
+                    )
+                ),
+            progress INTEGER NOT NULL DEFAULT 0
+                CHECK (progress BETWEEN 0 AND 100),
+            message TEXT NOT NULL,
+            error_code TEXT,
+            partial_reason TEXT,
+            tool_name TEXT NOT NULL DEFAULT 'Androguard',
+            tool_version TEXT,
+            previous_sample_status TEXT NOT NULL DEFAULT 'not_started',
+            result_json TEXT,
+            created_at TEXT NOT NULL,
+            started_at TEXT,
+            completed_at TEXT,
+            FOREIGN KEY (sample_id) REFERENCES samples (id) ON DELETE RESTRICT
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE TABLE analysis_artifacts (
+            id TEXT PRIMARY KEY,
+            job_id TEXT NOT NULL,
+            sample_id TEXT NOT NULL,
+            artifact_type TEXT NOT NULL,
+            tool_name TEXT NOT NULL,
+            tool_version TEXT,
+            evidence_path TEXT NOT NULL,
+            sha256 TEXT NOT NULL,
+            file_size INTEGER NOT NULL,
+            created_at TEXT NOT NULL,
+            FOREIGN KEY (job_id)
+                REFERENCES static_analysis_jobs (id) ON DELETE RESTRICT,
+            FOREIGN KEY (sample_id) REFERENCES samples (id) ON DELETE RESTRICT
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE TABLE static_evidence (
+            id TEXT PRIMARY KEY,
+            job_id TEXT NOT NULL,
+            sample_id TEXT NOT NULL,
+            category TEXT NOT NULL
+                CHECK (
+                    category IN (
+                        'identity', 'signature', 'permission',
+                        'component', 'behavior'
+                    )
+                ),
+            evidence_type TEXT NOT NULL,
+            display_name TEXT NOT NULL,
+            value_json TEXT NOT NULL,
+            claim_label TEXT NOT NULL
+                CHECK (
+                    claim_label IN ('Found in APK', 'Requested by APK')
+                ),
+            source_artifact_id TEXT NOT NULL,
+            tool_name TEXT NOT NULL,
+            tool_version TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            FOREIGN KEY (job_id)
+                REFERENCES static_analysis_jobs (id) ON DELETE RESTRICT,
+            FOREIGN KEY (sample_id) REFERENCES samples (id) ON DELETE RESTRICT,
+            FOREIGN KEY (source_artifact_id)
+                REFERENCES analysis_artifacts (id) ON DELETE RESTRICT
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE UNIQUE INDEX idx_static_job_active_sample
+        ON static_analysis_jobs (sample_id)
+        WHERE status IN ('queued', 'running')
+        """
+    )
+    connection.execute(
+        """
+        CREATE INDEX idx_static_jobs_sample
+        ON static_analysis_jobs (sample_id, created_at DESC)
+        """
+    )
+    connection.execute(
+        """
+        CREATE INDEX idx_static_evidence_job
+        ON static_evidence (job_id, category, evidence_type)
+        """
+    )
+    connection.execute(
+        """
+        CREATE INDEX idx_analysis_artifacts_job
+        ON analysis_artifacts (job_id, artifact_type)
+        """
+    )
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     (1, "create_audit_log", _migration_001),
     (2, "create_cases_and_samples", _migration_002),
     (3, "add_intake_evidence_fields", _migration_003),
+    (4, "add_core_static_analysis", _migration_004),
 )
 
 

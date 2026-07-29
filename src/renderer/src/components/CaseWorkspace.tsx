@@ -5,7 +5,8 @@ import {
   ArrowLeft,
   FolderOpen,
   RefreshCw,
-  RotateCcw
+  RotateCcw,
+  ScanSearch
 } from "lucide-react";
 import { useCaseDetail } from "../hooks/useCases";
 import { CaseStatusLabel } from "./CaseStatus";
@@ -16,6 +17,7 @@ interface CaseWorkspaceProps {
   serviceError: string | null;
   caseId: string;
   onBack: () => void;
+  onAnalyzeSample: (sampleId: string) => void;
 }
 
 const DATE_FORMAT = new Intl.DateTimeFormat(undefined, {
@@ -27,7 +29,8 @@ export function CaseWorkspace({
   apiBaseUrl,
   serviceError,
   caseId,
-  onBack
+  onBack,
+  onAnalyzeSample
 }: CaseWorkspaceProps) {
   const detail = useCaseDetail(apiBaseUrl, caseId);
   const [busy, setBusy] = useState(false);
@@ -196,6 +199,9 @@ export function CaseWorkspace({
                   <th>Static</th>
                   <th>Dynamic</th>
                   <th>Report</th>
+                  <th>
+                    <span className="sr-only">Actions</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -215,6 +221,17 @@ export function CaseWorkspace({
                     </td>
                     <td>
                       <CaseStatusLabel value={sample.report_status} />
+                    </td>
+                    <td>
+                      <button
+                        className="table-icon-button"
+                        type="button"
+                        aria-label={`Analyze ${sample.apk_filename}`}
+                        title="Open static analysis"
+                        onClick={() => onAnalyzeSample(sample.id)}
+                      >
+                        <ScanSearch aria-hidden="true" />
+                      </button>
                     </td>
                   </tr>
                 ))}

@@ -11,8 +11,10 @@ reverse-engineering tools.
   migrations, readiness checks, and audit logging
 - Phase 02 complete: searchable case dashboard, analysis status tracking,
   case workspace, and recoverable archiving
-- Phase 03 next: case creation, APK intake, hashing, validation, and evidence
+- Phase 03 complete: case creation, APK intake, hashing, validation, and evidence
   preservation
+- Phase 04 complete: core identity, permission, signature, and manifest
+  analysis
 
 See the [phase roadmap](docs/finalised%20plan/phases/00_Phase_Roadmap.md) for
 the complete delivery plan.
