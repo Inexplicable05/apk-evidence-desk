@@ -38,6 +38,17 @@ from .dynamic import (
     list_dynamic_workspace,
 )
 from .features import FEATURES
+from .guided import (
+    GuidedArtifactIntegrityError,
+    GuidedArtifactNotFoundError,
+    GuidedSessionError,
+    GuidedSessionManager,
+    GuidedSessionNotFoundError,
+    get_guided_session,
+    guided_artifact,
+    guided_frame,
+    list_guided_workspace,
+)
 from .findings import (
     FindingNotFoundError,
     FindingRecalculationError,
@@ -71,6 +82,10 @@ from .schemas import (
     FindingReviewResponse,
     FindingSampleListResponse,
     HealthResponse,
+    GuidedActionCreate,
+    GuidedSessionCreate,
+    GuidedSessionResponse,
+    GuidedWorkspaceResponse,
     IndicatorReviewRequest,
     IndicatorReviewResponse,
     IndicatorWorkspaceResponse,
@@ -135,12 +150,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         application.state.dynamic_run_manager = DynamicRunManager(
             current_settings
         )
+        application.state.guided_session_manager = GuidedSessionManager(
+            current_settings
+        )
         record_event(
             current_settings.database_path,
             "service_started",
             f"schema_version={schema_version}",
         )
         yield
+        application.state.guided_session_manager.shutdown()
         application.state.dynamic_run_manager.shutdown()
         application.state.static_manager.shutdown()
         application.state.intake_manager.shutdown()
@@ -459,6 +478,122 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 detail="The dynamic artifact was not found.",
             ) from error
         except DynamicArtifactIntegrityError as error:
+            raise HTTPException(status_code=409, detail=str(error)) from error
+        return FileResponse(path, media_type=mime_type, filename=filename)
+
+    @application.get(
+        "/api/v1/guided-sessions",
+        response_model=GuidedWorkspaceResponse,
+    )
+    def guided_workspace() -> GuidedWorkspaceResponse:
+        return GuidedWorkspaceResponse(
+            **list_guided_workspace(current_settings)
+        )
+
+    @application.post(
+        "/api/v1/guided-sessions/samples/{sample_id}",
+        response_model=GuidedSessionResponse,
+        status_code=202,
+    )
+    def create_guided_session(
+        sample_id: str,
+        payload: GuidedSessionCreate,
+    ) -> GuidedSessionResponse:
+        try:
+            return GuidedSessionResponse(
+                **application.state.guided_session_manager.create(
+                    sample_id,
+                    payload.consented,
+                )
+            )
+        except DynamicSampleNotFoundError as error:
+            raise HTTPException(
+                status_code=404,
+                detail="The requested APK sample was not found.",
+            ) from error
+        except (DynamicRunError, GuidedSessionError) as error:
+            raise HTTPException(status_code=409, detail=str(error)) from error
+
+    @application.get(
+        "/api/v1/guided-sessions/{session_id}",
+        response_model=GuidedSessionResponse,
+    )
+    def guided_session_status(session_id: str) -> GuidedSessionResponse:
+        try:
+            return GuidedSessionResponse(
+                **get_guided_session(
+                    current_settings.database_path,
+                    session_id,
+                )
+            )
+        except GuidedSessionNotFoundError as error:
+            raise HTTPException(
+                status_code=404,
+                detail="The guided session was not found.",
+            ) from error
+
+    @application.post(
+        "/api/v1/guided-sessions/{session_id}/actions",
+        response_model=GuidedSessionResponse,
+    )
+    def guided_session_action(
+        session_id: str,
+        payload: GuidedActionCreate,
+    ) -> GuidedSessionResponse:
+        detail = payload.model_dump(
+            exclude={"action_type", "synthetic_value_key"},
+            exclude_none=True,
+        )
+        try:
+            return GuidedSessionResponse(
+                **application.state.guided_session_manager.action(
+                    session_id,
+                    payload.action_type,
+                    detail,
+                    payload.synthetic_value_key,
+                )
+            )
+        except GuidedSessionNotFoundError as error:
+            raise HTTPException(
+                status_code=404,
+                detail="The guided session was not found.",
+            ) from error
+        except GuidedSessionError as error:
+            raise HTTPException(status_code=409, detail=str(error)) from error
+
+    @application.get("/api/v1/guided-sessions/{session_id}/frame")
+    def guided_session_frame(session_id: str) -> FileResponse:
+        try:
+            path = guided_frame(current_settings.database_path, session_id)
+        except GuidedSessionNotFoundError as error:
+            raise HTTPException(
+                status_code=404,
+                detail="The guided session was not found.",
+            ) from error
+        except GuidedArtifactNotFoundError as error:
+            raise HTTPException(
+                status_code=404,
+                detail="A live sandbox frame is not available yet.",
+            ) from error
+        return FileResponse(
+            path,
+            media_type="image/png",
+            headers={"Cache-Control": "no-store, max-age=0"},
+        )
+
+    @application.get("/api/v1/guided-artifacts/{artifact_id}")
+    def download_guided_artifact(artifact_id: str) -> FileResponse:
+        try:
+            path, mime_type, filename = guided_artifact(
+                current_settings.database_path,
+                artifact_id,
+            )
+        except GuidedArtifactNotFoundError as error:
+            raise HTTPException(
+                status_code=404,
+                detail="The guided artifact was not found.",
+            ) from error
+        except GuidedArtifactIntegrityError as error:
             raise HTTPException(status_code=409, detail=str(error)) from error
         return FileResponse(path, media_type=mime_type, filename=filename)
 

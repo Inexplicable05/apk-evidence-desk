@@ -27,6 +27,9 @@ reverse-engineering tools.
   approval, firewall isolation checks, clean-reset proof, and execution gating
 - Phase 10 complete: gated automated emulator runs, bounded passive observation,
   runtime collectors, hashed artifacts, cancellation, and verified clean reset
+- Phase 11 complete: consent-gated guided sessions, generated synthetic data,
+  controlled Android input, action history, bookmarks, runtime evidence, and
+  emergency cleanup
 
 See the [phase roadmap](docs/finalised%20plan/phases/00_Phase_Roadmap.md) for
 the complete delivery plan.
@@ -44,12 +47,14 @@ Electron + React + TypeScript
       -> Immutable report and evidence export service
       -> Android sandbox readiness and reset controller
       -> Automated dynamic-analysis worker
-      -> Guided dynamic-analysis worker in Phase 11
+      -> Guided dynamic-analysis and evidence-bookmark worker
 ```
 
 The application runs locally and works offline. APK files are never executed
-on the Windows host. Phase 10 permits runtime analysis only after Phase 09
-proves the isolated Android sandbox and clean reset boundary.
+on the Windows host. Automated and guided runtime analysis are permitted only
+after Phase 09 proves the isolated Android sandbox and clean reset boundary.
+Guided sessions accept backend-generated synthetic values instead of host
+keyboard, clipboard, drag/drop, or arbitrary file input.
 
 ## Development
 

@@ -259,6 +259,135 @@ def _latest_dynamic_runs(
     return result
 
 
+def _latest_guided_sessions(
+    connection: sqlite3.Connection,
+    sample_ids: list[str],
+) -> dict[str, dict[str, Any]]:
+    result: dict[str, dict[str, Any]] = {}
+    for sample_id in sample_ids:
+        row = connection.execute(
+            """
+            SELECT *
+            FROM guided_sessions
+            WHERE sample_id = ?
+              AND status IN (
+                  'stopped', 'timed_out', 'emergency_stopped',
+                  'partial', 'failed'
+              )
+            ORDER BY created_at DESC
+            LIMIT 1
+            """,
+            (sample_id,),
+        ).fetchone()
+        if row is None:
+            continue
+        actions = [
+            {
+                "id": action["id"],
+                "action_type": action["action_type"],
+                "detail": json.loads(action["detail_json"]),
+                "synthetic_value_key": action["synthetic_value_key"],
+                "result_status": action["result_status"],
+                "result_detail": action["result_detail"],
+                "occurred_at": action["occurred_at"],
+                "completed_at": action["completed_at"],
+                "input_origin": (
+                    "generated synthetic profile"
+                    if action["synthetic_value_key"]
+                    or action["action_type"] == "synthetic_provision"
+                    else "officer control or note"
+                ),
+            }
+            for action in connection.execute(
+                """
+                SELECT * FROM guided_actions
+                WHERE session_id = ?
+                ORDER BY occurred_at, id
+                """,
+                (row["id"],),
+            ).fetchall()
+        ]
+        events = [
+            {
+                "id": event["id"],
+                "event_type": event["event_type"],
+                "category": event["category"],
+                "source": event["source"],
+                "confidence": event["confidence"],
+                "claim_label": event["claim_label"],
+                "detail": json.loads(event["detail_json"]),
+                "observed_at": event["observed_at"],
+            }
+            for event in connection.execute(
+                """
+                SELECT * FROM guided_events
+                WHERE session_id = ?
+                ORDER BY observed_at, id
+                """,
+                (row["id"],),
+            ).fetchall()
+        ]
+        artifacts = [
+            {
+                "id": artifact["id"],
+                "artifact_type": artifact["artifact_type"],
+                "filename": artifact["filename"],
+                "mime_type": artifact["mime_type"],
+                "sha256": artifact["sha256"],
+                "file_size": artifact["file_size"],
+                "claim_label": artifact["claim_label"],
+                "created_at": artifact["created_at"],
+            }
+            for artifact in connection.execute(
+                """
+                SELECT * FROM guided_artifacts
+                WHERE session_id = ?
+                ORDER BY created_at, id
+                """,
+                (row["id"],),
+            ).fetchall()
+        ]
+        bookmarks = [
+            {
+                "id": bookmark["id"],
+                "action_id": bookmark["action_id"],
+                "artifact_id": bookmark["artifact_id"],
+                "title": bookmark["title"],
+                "note": bookmark["note"],
+                "created_at": bookmark["created_at"],
+            }
+            for bookmark in connection.execute(
+                """
+                SELECT * FROM guided_bookmarks
+                WHERE session_id = ?
+                ORDER BY created_at, id
+                """,
+                (row["id"],),
+            ).fetchall()
+        ]
+        profile = json.loads(row["synthetic_profile_json"])
+        result[sample_id] = {
+            "id": row["id"],
+            "status": row["status"],
+            "message": row["message"],
+            "cleanup_status": row["cleanup_status"],
+            "error_code": row["error_code"],
+            "error_message": row["error_message"],
+            "synthetic_profile_label": profile.get("label"),
+            "consented_at": row["consented_at"],
+            "summary": (
+                json.loads(row["summary_json"]) if row["summary_json"] else None
+            ),
+            "started_at": row["started_at"],
+            "completed_at": row["completed_at"],
+            "actions": actions,
+            "events": events,
+            "artifacts": artifacts,
+            "bookmarks": bookmarks,
+        }
+    return result
+
+
 def _tool_records(
     connection: sqlite3.Connection,
     sample_ids: list[str],
@@ -335,6 +464,7 @@ def _build_source_snapshot(
         samples = _selected_samples(connection, case_id, sample_ids)
         static_jobs = _latest_static_jobs(connection, sample_ids)
         dynamic_runs = _latest_dynamic_runs(connection, sample_ids)
+        guided_sessions = _latest_guided_sessions(connection, sample_ids)
         custody = [
             dict(row)
             for row in connection.execute(
@@ -380,9 +510,20 @@ def _build_source_snapshot(
         job = static_jobs.get(sample["id"])
         result = job.get("result") if job else None
         dynamic_run = dynamic_runs.get(sample["id"])
+        guided_session = guided_sessions.get(sample["id"])
         runtime_available = bool(
-            dynamic_run
-            and (dynamic_run["events"] or dynamic_run["artifacts"])
+            (
+                dynamic_run
+                and (dynamic_run["events"] or dynamic_run["artifacts"])
+            )
+            or (
+                guided_session
+                and (
+                    guided_session["events"]
+                    or guided_session["artifacts"]
+                    or guided_session["actions"]
+                )
+            )
         )
         dynamic_evidence_available = (
             dynamic_evidence_available or runtime_available
@@ -462,6 +603,30 @@ def _build_source_snapshot(
                             "run_id": dynamic_run["id"],
                         }
                     )
+        if guided_session:
+            if guided_session["status"] in {"partial", "failed", "timed_out"}:
+                limitations.append(
+                    f"{sample['apk_filename']}: the latest guided session "
+                    f"ended {guided_session['status']}; preserved evidence "
+                    "may be incomplete."
+                )
+            limitations.append(
+                f"{sample['apk_filename']}: guided inputs came only from the "
+                "generated synthetic profile or normalized officer controls."
+            )
+            for artifact in guided_session["artifacts"]:
+                if artifact["artifact_type"] in {
+                    "bookmark_screenshot",
+                    "final_frame",
+                }:
+                    dynamic_screenshots.append(
+                        {
+                            **artifact,
+                            "sample_id": sample["id"],
+                            "apk_filename": sample["apk_filename"],
+                            "guided_session_id": guided_session["id"],
+                        }
+                    )
         report_samples.append(
             {
                 "id": sample["id"],
@@ -501,6 +666,7 @@ def _build_source_snapshot(
                     "evidence_label": "Observed in sandbox",
                     "evidence_available": runtime_available,
                     "run": dynamic_run,
+                    "guided_session": guided_session,
                 },
                 "risk": risk,
             }
@@ -923,7 +1089,12 @@ def _render_pdf(
     ]
     for sample in snapshot["samples"]:
         run = sample["dynamic_analysis"].get("run")
-        for event in run["events"] if run else []:
+        guided = sample["dynamic_analysis"].get("guided_session")
+        runtime_events = [
+            *(run["events"] if run else []),
+            *(guided["events"] if guided else []),
+        ]
+        for event in runtime_events:
             detail = ", ".join(
                 f"{key}: {value}" for key, value in event["detail"].items()
             )
@@ -972,6 +1143,55 @@ def _render_pdf(
                 "No preserved runtime observations were available for the "
                 "selected scope.",
                 styles["normal"],
+            )
+        )
+
+    guided_action_rows = [
+        [
+            _paragraph("APK", styles["small"]),
+            _paragraph("Action", styles["small"]),
+            _paragraph("Input origin", styles["small"]),
+            _paragraph("Result", styles["small"]),
+        ]
+    ]
+    for sample in snapshot["samples"]:
+        guided = sample["dynamic_analysis"].get("guided_session")
+        for action in guided["actions"] if guided else []:
+            guided_action_rows.append(
+                [
+                    _paragraph(sample["apk_filename"], styles["small"]),
+                    _paragraph(action["action_type"].replace("_", " "), styles["small"]),
+                    _paragraph(action["input_origin"], styles["small"]),
+                    _paragraph(action["result_status"], styles["small"]),
+                ]
+            )
+    if len(guided_action_rows) > 1:
+        story.append(Paragraph("Guided session actions", styles["heading"]))
+        action_table = Table(
+            guided_action_rows,
+            colWidths=[42 * mm, 38 * mm, 50 * mm, 28 * mm],
+            repeatRows=1,
+        )
+        action_table.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#155b7b")),
+                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                    ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#d7e1e4")),
+                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 4),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+                    ("TOPPADDING", (0, 0), (-1, -1), 4),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                ]
+            )
+        )
+        story.append(action_table)
+        story.append(
+            _paragraph(
+                "Generated synthetic values are distinguished from officer "
+                "controls and notes in the preserved action history.",
+                styles["small"],
             )
         )
 
@@ -1151,9 +1371,34 @@ def _render_html(
         </tr>
         """
         for sample in snapshot["samples"]
-        for event in (
-            sample["dynamic_analysis"]["run"]["events"]
-            if sample["dynamic_analysis"]["run"]
+        for event in [
+            *(
+                sample["dynamic_analysis"]["run"]["events"]
+                if sample["dynamic_analysis"]["run"]
+                else []
+            ),
+            *(
+                sample["dynamic_analysis"]["guided_session"]["events"]
+                if sample["dynamic_analysis"]["guided_session"]
+                else []
+            ),
+        ]
+    )
+    guided_action_rows = "".join(
+        f"""
+        <tr>
+          <td>{_html_value(sample["apk_filename"])}</td>
+          <td>{_html_value(action["occurred_at"])}</td>
+          <td>{_html_value(action["action_type"])}</td>
+          <td>{_html_value(action["input_origin"])}</td>
+          <td>{_html_value(action["result_status"])}</td>
+          <td>{_html_value(action["detail"].get("note"))}</td>
+        </tr>
+        """
+        for sample in snapshot["samples"]
+        for action in (
+            sample["dynamic_analysis"]["guided_session"]["actions"]
+            if sample["dynamic_analysis"]["guided_session"]
             else []
         )
     )
@@ -1250,6 +1495,11 @@ def _render_html(
     <p class="label">Observed in sandbox</p>
     <table><thead><tr><th>APK</th><th>Category</th><th>Observation</th><th>Detail</th><th>Confidence</th></tr></thead>
     <tbody>{runtime_rows or '<tr><td colspan="5">No preserved runtime observations available.</td></tr>'}</tbody></table>
+  </section>
+  <section>
+    <h2>Guided session action history</h2>
+    <table><thead><tr><th>APK</th><th>Time</th><th>Action</th><th>Input origin</th><th>Result</th><th>Officer note</th></tr></thead>
+    <tbody>{guided_action_rows or '<tr><td colspan="6">No guided session actions available.</td></tr>'}</tbody></table>
   </section>
   <section><h2>Limitations</h2><ul>{limitation_items or "<li>No recorded limitations.</li>"}</ul></section>
   <section>

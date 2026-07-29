@@ -886,6 +886,170 @@ def _migration_010(connection: sqlite3.Connection) -> None:
     )
 
 
+def _migration_011(connection: sqlite3.Connection) -> None:
+    connection.execute(
+        """
+        CREATE TABLE guided_sessions (
+            id TEXT PRIMARY KEY,
+            sample_id TEXT NOT NULL,
+            sandbox_profile_id TEXT NOT NULL,
+            status TEXT NOT NULL
+                CHECK (
+                    status IN (
+                        'waiting', 'starting', 'active', 'paused', 'stopping',
+                        'stopped', 'timed_out', 'emergency_stopped',
+                        'partial', 'failed'
+                    )
+                ),
+            progress INTEGER NOT NULL DEFAULT 0
+                CHECK (progress BETWEEN 0 AND 100),
+            message TEXT NOT NULL,
+            package_name TEXT NOT NULL,
+            launcher_activity TEXT,
+            session_timeout_seconds INTEGER NOT NULL
+                CHECK (session_timeout_seconds > 0),
+            synthetic_profile_json TEXT NOT NULL,
+            consented_at TEXT NOT NULL,
+            output_directory TEXT NOT NULL,
+            latest_frame_path TEXT,
+            cleanup_status TEXT NOT NULL DEFAULT 'pending'
+                CHECK (
+                    cleanup_status IN (
+                        'pending', 'restoring', 'restored', 'failed'
+                    )
+                ),
+            error_code TEXT,
+            error_message TEXT,
+            summary_json TEXT,
+            created_at TEXT NOT NULL,
+            started_at TEXT,
+            completed_at TEXT,
+            FOREIGN KEY (sample_id) REFERENCES samples (id) ON DELETE RESTRICT,
+            FOREIGN KEY (sandbox_profile_id)
+                REFERENCES sandbox_profiles (id) ON DELETE RESTRICT
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE TABLE guided_actions (
+            id TEXT PRIMARY KEY,
+            session_id TEXT NOT NULL,
+            action_type TEXT NOT NULL
+                CHECK (
+                    action_type IN (
+                        'tap', 'swipe', 'back', 'home', 'synthetic_text',
+                        'pause', 'resume', 'bookmark', 'note', 'stop',
+                        'emergency_stop', 'synthetic_provision'
+                    )
+                ),
+            detail_json TEXT NOT NULL,
+            synthetic_value_key TEXT,
+            result_status TEXT NOT NULL DEFAULT 'queued'
+                CHECK (
+                    result_status IN (
+                        'queued', 'completed', 'rejected', 'failed'
+                    )
+                ),
+            result_detail TEXT,
+            occurred_at TEXT NOT NULL,
+            completed_at TEXT,
+            FOREIGN KEY (session_id)
+                REFERENCES guided_sessions (id) ON DELETE RESTRICT
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE TABLE guided_events (
+            id TEXT PRIMARY KEY,
+            session_id TEXT NOT NULL,
+            event_type TEXT NOT NULL,
+            category TEXT NOT NULL,
+            source TEXT NOT NULL,
+            confidence TEXT NOT NULL
+                CHECK (confidence IN ('low', 'medium', 'high')),
+            claim_label TEXT NOT NULL DEFAULT 'Observed in guided sandbox',
+            detail_json TEXT NOT NULL,
+            observed_at TEXT NOT NULL,
+            FOREIGN KEY (session_id)
+                REFERENCES guided_sessions (id) ON DELETE RESTRICT
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE TABLE guided_artifacts (
+            id TEXT PRIMARY KEY,
+            session_id TEXT NOT NULL,
+            artifact_type TEXT NOT NULL,
+            filename TEXT NOT NULL,
+            evidence_path TEXT NOT NULL,
+            mime_type TEXT NOT NULL,
+            sha256 TEXT NOT NULL,
+            file_size INTEGER NOT NULL CHECK (file_size >= 0),
+            claim_label TEXT NOT NULL DEFAULT 'Observed in guided sandbox',
+            created_at TEXT NOT NULL,
+            FOREIGN KEY (session_id)
+                REFERENCES guided_sessions (id) ON DELETE RESTRICT,
+            UNIQUE (session_id, artifact_type, filename)
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE TABLE guided_bookmarks (
+            id TEXT PRIMARY KEY,
+            session_id TEXT NOT NULL,
+            action_id TEXT NOT NULL,
+            artifact_id TEXT NOT NULL,
+            title TEXT NOT NULL,
+            note TEXT,
+            created_at TEXT NOT NULL,
+            FOREIGN KEY (session_id)
+                REFERENCES guided_sessions (id) ON DELETE RESTRICT,
+            FOREIGN KEY (action_id)
+                REFERENCES guided_actions (id) ON DELETE RESTRICT,
+            FOREIGN KEY (artifact_id)
+                REFERENCES guided_artifacts (id) ON DELETE RESTRICT
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE INDEX idx_guided_sessions_sample
+        ON guided_sessions (sample_id, created_at DESC)
+        """
+    )
+    connection.execute(
+        """
+        CREATE UNIQUE INDEX idx_guided_sessions_single_active
+        ON guided_sessions ((1))
+        WHERE status IN (
+            'waiting', 'starting', 'active', 'paused', 'stopping'
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE INDEX idx_guided_actions_session
+        ON guided_actions (session_id, occurred_at)
+        """
+    )
+    connection.execute(
+        """
+        CREATE INDEX idx_guided_events_session
+        ON guided_events (session_id, category, observed_at)
+        """
+    )
+    connection.execute(
+        """
+        CREATE INDEX idx_guided_artifacts_session
+        ON guided_artifacts (session_id, artifact_type)
+        """
+    )
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     (1, "create_audit_log", _migration_001),
     (2, "create_cases_and_samples", _migration_002),
@@ -897,6 +1061,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     (8, "add_versioned_reports_and_exports", _migration_008),
     (9, "add_dynamic_sandbox_readiness", _migration_009),
     (10, "add_automated_dynamic_runs", _migration_010),
+    (11, "add_guided_dynamic_sessions", _migration_011),
 )
 
 

@@ -458,6 +458,179 @@ def test_report_includes_only_preserved_dynamic_observations(
     assert any("certificate-pinned" in item for item in snapshot["limitations"])
 
 
+def test_report_preserves_guided_actions_bookmarks_and_input_origin(
+    tmp_path: Path,
+) -> None:
+    settings = _settings(tmp_path)
+    case_id, sample_id = _seed_report_case(settings)
+    timestamp = datetime.now(UTC).isoformat()
+    screenshot = settings.evidence_directory / case_id / "guided-bookmark.png"
+    screenshot.write_bytes(b"\x89PNG\r\n\x1a\nguided-bookmark")
+    synthetic_profile = {
+        "label": "Synthetic test data only",
+        "values": {"test_email": "officer-test@example.invalid"},
+    }
+    with connect(settings.database_path) as connection:
+        connection.execute(
+            """
+            INSERT INTO sandbox_profiles (
+                id, avd_name, config_path, system_image, android_api,
+                architecture, is_selected, approved_at,
+                clean_snapshot_name, clean_snapshot_verified_at,
+                baseline_package_fingerprint, created_at, updated_at
+            )
+            VALUES (
+                'profile-guided-report', 'OfficerSandbox', 'config.ini',
+                'system-images/android-35/google_apis/x86_64/', '35',
+                'x86_64', 1, ?, 'apk-evidence-clean', ?, ?, ?, ?
+            )
+            """,
+            (timestamp, timestamp, "f" * 64, timestamp, timestamp),
+        )
+        connection.execute(
+            """
+            INSERT INTO guided_sessions (
+                id, sample_id, sandbox_profile_id, status, progress,
+                message, package_name, launcher_activity,
+                session_timeout_seconds, synthetic_profile_json,
+                consented_at, output_directory, cleanup_status,
+                summary_json, created_at, started_at, completed_at
+            )
+            VALUES (
+                'guided-report', ?, 'profile-guided-report', 'stopped', 100,
+                'Guided evidence preserved.', 'org.example.evidence',
+                'org.example.MainActivity', 300, ?, ?, ?, 'restored',
+                ?, ?, ?, ?
+            )
+            """,
+            (
+                sample_id,
+                json.dumps(synthetic_profile),
+                timestamp,
+                str(screenshot.parent),
+                json.dumps(
+                    {
+                        "host_clipboard_enabled": False,
+                        "arbitrary_file_transfer_enabled": False,
+                    }
+                ),
+                timestamp,
+                timestamp,
+                timestamp,
+            ),
+        )
+        connection.executemany(
+            """
+            INSERT INTO guided_actions (
+                id, session_id, action_type, detail_json,
+                synthetic_value_key, result_status, result_detail,
+                occurred_at, completed_at
+            )
+            VALUES (?, 'guided-report', ?, ?, ?, 'completed', ?, ?, ?)
+            """,
+            [
+                (
+                    "guided-text-action",
+                    "synthetic_text",
+                    json.dumps({"source": "generated_synthetic_profile"}),
+                    "test_email",
+                    "Synthetic guided action completed.",
+                    timestamp,
+                    timestamp,
+                ),
+                (
+                    "guided-bookmark-action",
+                    "bookmark",
+                    json.dumps(
+                        {
+                            "title": "Permission prompt",
+                            "note": "Prompt shown after synthetic input.",
+                        }
+                    ),
+                    None,
+                    "Evidence bookmark screenshot captured.",
+                    timestamp,
+                    timestamp,
+                ),
+            ],
+        )
+        connection.execute(
+            """
+            INSERT INTO guided_events (
+                id, session_id, event_type, category, source,
+                confidence, detail_json, observed_at
+            )
+            VALUES (
+                'guided-event-report', 'guided-report',
+                'observable_api_access', 'contacts', 'appops',
+                'medium', ?, ?
+            )
+            """,
+            (json.dumps({"operation": "READ_CONTACTS"}), timestamp),
+        )
+        connection.execute(
+            """
+            INSERT INTO guided_artifacts (
+                id, session_id, artifact_type, filename, evidence_path,
+                mime_type, sha256, file_size, created_at
+            )
+            VALUES (
+                'guided-artifact-report', 'guided-report',
+                'bookmark_screenshot', 'guided-bookmark.png', ?,
+                'image/png', ?, ?, ?
+            )
+            """,
+            (
+                str(screenshot),
+                hashlib.sha256(screenshot.read_bytes()).hexdigest(),
+                screenshot.stat().st_size,
+                timestamp,
+            ),
+        )
+        connection.execute(
+            """
+            INSERT INTO guided_bookmarks (
+                id, session_id, action_id, artifact_id,
+                title, note, created_at
+            )
+            VALUES (
+                'bookmark-report', 'guided-report',
+                'guided-bookmark-action', 'guided-artifact-report',
+                'Permission prompt',
+                'Prompt shown after synthetic input.', ?
+            )
+            """,
+            (timestamp,),
+        )
+        connection.execute(
+            "UPDATE samples SET dynamic_status = 'completed' WHERE id = ?",
+            (sample_id,),
+        )
+
+    report = generate_report(settings, case_id, [sample_id])
+    files = {item["file_type"]: Path(item["local_path"]) for item in report["files"]}
+    snapshot = json.loads(files["snapshot_json"].read_text(encoding="utf-8"))
+    guided = snapshot["samples"][0]["dynamic_analysis"]["guided_session"]
+
+    assert snapshot["scope"]["dynamic_evidence_available"] is True
+    assert guided["cleanup_status"] == "restored"
+    synthetic_action = next(
+        action
+        for action in guided["actions"]
+        if action["action_type"] == "synthetic_text"
+    )
+    assert synthetic_action["input_origin"] == "generated synthetic profile"
+    assert guided["bookmarks"][0]["title"] == "Permission prompt"
+    assert guided["events"][0]["claim_label"] == "Observed in guided sandbox"
+    assert snapshot["dynamic_screenshots"][0]["sha256"] == hashlib.sha256(
+        screenshot.read_bytes()
+    ).hexdigest()
+    html_text = files["technical_html"].read_text(encoding="utf-8")
+    assert "Guided session action history" in html_text
+    assert "generated synthetic profile" in html_text
+    assert "Prompt shown after synthetic input." in html_text
+
+
 def test_report_review_changes_mark_latest_version_outdated(
     tmp_path: Path,
 ) -> None:

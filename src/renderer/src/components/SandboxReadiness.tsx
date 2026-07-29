@@ -10,6 +10,7 @@ import {
   MemoryStick,
   Network,
   MonitorPlay,
+  UserRoundCheck,
   RefreshCw,
   RotateCcw,
   ServerCog,
@@ -39,6 +40,7 @@ interface SandboxReadinessProps {
   apiBaseUrl: string | null;
   serviceError: string | null;
   onOpenRuns: () => void;
+  onOpenGuided: () => void;
 }
 
 const DATE_FORMAT = new Intl.DateTimeFormat(undefined, {
@@ -178,7 +180,8 @@ function ProfileOption({
 export function SandboxReadiness({
   apiBaseUrl,
   serviceError,
-  onOpenRuns
+  onOpenRuns,
+  onOpenGuided
 }: SandboxReadinessProps) {
   const [workspace, setWorkspace] = useState<SandboxWorkspace | null>(null);
   const [loading, setLoading] = useState(true);
@@ -365,6 +368,15 @@ export function SandboxReadiness({
         >
           <MonitorPlay aria-hidden="true" />
           Automated runs
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected="false"
+          onClick={onOpenGuided}
+        >
+          <UserRoundCheck aria-hidden="true" />
+          Guided session
         </button>
       </div>
       <header className="page-header sandbox-header">

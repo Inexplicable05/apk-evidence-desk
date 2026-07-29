@@ -29,7 +29,7 @@ Do not execute an APK on the Windows host. Runtime execution belongs only in the
 | 08 | Reports and evidence export | 03-07 | Complete |
 | 09 | Dynamic sandbox readiness | 03-04 | Complete |
 | 10 | Automated dynamic run | 09 | Complete |
-| 11 | Guided dynamic run | 10 | Planned |
+| 11 | Guided dynamic run | 10 | Complete |
 | 12 | Evidence graph and correlation | 07, 10-11 | Planned |
 | 13 | Optional cloud sync and collaboration | 02-12 | Planned |
 | 14 | Security, packaging, and release readiness | All required release phases | Planned |

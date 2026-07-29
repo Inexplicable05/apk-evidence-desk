@@ -12,7 +12,8 @@ describe("feature registry", () => {
       "findings",
       "indicators",
       "reports",
-      "sandbox"
+      "sandbox",
+      "guided-run"
     ]);
   });
 
@@ -51,5 +52,9 @@ describe("feature registry", () => {
 
   it("routes automated runs through the Dynamic Sandbox feature", () => {
     expect(findFeature("/sandbox/runs/sample-123")?.id).toBe("sandbox");
+  });
+
+  it("routes a selected sample through Guided Dynamic", () => {
+    expect(findFeature("/guided-run/sample-123")?.id).toBe("guided-run");
   });
 });

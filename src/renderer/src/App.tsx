@@ -6,6 +6,7 @@ import { CaseIntake } from "./components/CaseIntake";
 import { CaseWorkspace } from "./components/CaseWorkspace";
 import { DynamicRunsWorkspace } from "./components/DynamicRunsWorkspace";
 import { FindingsReview } from "./components/FindingsReview";
+import { GuidedSessionWorkspace } from "./components/GuidedSessionWorkspace";
 import { IndicatorsWorkspace } from "./components/IndicatorsWorkspace";
 import { ReportsWorkspace } from "./components/ReportsWorkspace";
 import { SandboxReadiness } from "./components/SandboxReadiness";
@@ -18,6 +19,7 @@ import {
   dynamicSampleIdFromPath,
   findingSampleIdFromPath,
   findFeature,
+  guidedSampleIdFromPath,
   indicatorSampleIdFromPath,
   reportCaseIdFromPath,
   staticSampleIdFromPath
@@ -35,6 +37,7 @@ function Workspace() {
   const indicatorSampleId = indicatorSampleIdFromPath(currentPath);
   const reportCaseId = reportCaseIdFromPath(currentPath);
   const dynamicSampleId = dynamicSampleIdFromPath(currentPath);
+  const guidedSampleId = guidedSampleIdFromPath(currentPath);
 
   useEffect(() => {
     document.querySelector<HTMLElement>(".content")?.scrollTo(0, 0);
@@ -89,6 +92,9 @@ function Workspace() {
         }
         onOpenDynamic={(sampleId) =>
           navigate(`/sandbox/runs/${encodeURIComponent(sampleId)}`)
+        }
+        onOpenGuided={(sampleId) =>
+          navigate(`/guided-run/${encodeURIComponent(sampleId)}`)
         }
       />
     );
@@ -189,6 +195,7 @@ function Workspace() {
         serviceError={system.error}
         initialSampleId={dynamicSampleId}
         onOpenReadiness={() => navigate("/sandbox")}
+        onOpenGuided={() => navigate("/guided-run")}
         onSelectSample={(sampleId) =>
           navigate(`/sandbox/runs/${encodeURIComponent(sampleId)}`)
         }
@@ -198,6 +205,20 @@ function Workspace() {
         apiBaseUrl={system.backend.apiBaseUrl}
         serviceError={system.error}
         onOpenRuns={() => navigate("/sandbox/runs")}
+        onOpenGuided={() => navigate("/guided-run")}
+      />
+    );
+  } else if (feature?.id === "guided-run") {
+    content = (
+      <GuidedSessionWorkspace
+        apiBaseUrl={system.backend.apiBaseUrl}
+        serviceError={system.error}
+        initialSampleId={guidedSampleId}
+        onOpenReadiness={() => navigate("/sandbox")}
+        onOpenAutomated={() => navigate("/sandbox/runs")}
+        onSelectSample={(sampleId) =>
+          navigate(`/guided-run/${encodeURIComponent(sampleId)}`)
+        }
       />
     );
   } else if (feature && !feature.available) {

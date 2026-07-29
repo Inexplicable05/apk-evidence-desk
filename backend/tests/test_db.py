@@ -11,14 +11,14 @@ from backend.app.db import MIGRATIONS, connect, run_migrations
 def test_migrations_are_idempotent(tmp_path: Path) -> None:
     database_path = tmp_path / "test.sqlite3"
 
-    assert run_migrations(database_path) == 10
-    assert run_migrations(database_path) == 10
+    assert run_migrations(database_path) == 11
+    assert run_migrations(database_path) == 11
 
     with connect(database_path) as connection:
         count = connection.execute(
             "SELECT COUNT(*) AS count FROM schema_migrations"
         ).fetchone()["count"]
-        assert count == 10
+        assert count == 11
 
 
 def test_failed_migration_is_not_recorded(tmp_path: Path) -> None:
@@ -51,7 +51,7 @@ def test_partially_migrated_database_advances_safely(tmp_path: Path) -> None:
     database_path = tmp_path / "partial.sqlite3"
 
     assert run_migrations(database_path, MIGRATIONS[:1]) == 1
-    assert run_migrations(database_path) == 10
+    assert run_migrations(database_path) == 11
 
     with connect(database_path) as connection:
         tables = {
@@ -70,7 +70,9 @@ def test_partially_migrated_database_advances_safely(tmp_path: Path) -> None:
                     'sandbox_profiles', 'sandbox_readiness_runs',
                     'sandbox_readiness_checks', 'dynamic_runs',
                     'dynamic_collectors', 'dynamic_events',
-                    'dynamic_artifacts'
+                    'dynamic_artifacts', 'guided_sessions',
+                    'guided_actions', 'guided_events',
+                    'guided_artifacts', 'guided_bookmarks'
                 )
                 """
             ).fetchall()
@@ -101,6 +103,11 @@ def test_partially_migrated_database_advances_safely(tmp_path: Path) -> None:
         "dynamic_collectors",
         "dynamic_events",
         "dynamic_artifacts",
+        "guided_sessions",
+        "guided_actions",
+        "guided_events",
+        "guided_artifacts",
+        "guided_bookmarks",
     }
 
 
@@ -177,7 +184,7 @@ def test_advanced_evidence_migration_preserves_core_rows(
             """
         )
 
-    assert run_migrations(database_path) == 10
+    assert run_migrations(database_path) == 11
 
     with connect(database_path) as connection:
         preserved = connection.execute(

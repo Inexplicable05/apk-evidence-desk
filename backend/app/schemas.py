@@ -684,3 +684,145 @@ class DynamicWorkspaceResponse(BaseModel):
     installation_enabled: bool
     samples: list[DynamicSampleResponse]
     summary: DynamicWorkspaceSummaryResponse
+
+
+class GuidedSessionCreate(BaseModel):
+    consented: bool
+
+
+class GuidedActionCreate(BaseModel):
+    action_type: Literal[
+        "tap",
+        "swipe",
+        "back",
+        "home",
+        "synthetic_text",
+        "pause",
+        "resume",
+        "bookmark",
+        "note",
+        "stop",
+        "emergency_stop",
+    ]
+    x: float | None = Field(default=None, ge=0, le=1)
+    y: float | None = Field(default=None, ge=0, le=1)
+    start_x: float | None = Field(default=None, ge=0, le=1)
+    start_y: float | None = Field(default=None, ge=0, le=1)
+    end_x: float | None = Field(default=None, ge=0, le=1)
+    end_y: float | None = Field(default=None, ge=0, le=1)
+    duration_ms: int | None = Field(default=None, ge=100, le=2000)
+    synthetic_value_key: Literal[
+        "test_name",
+        "test_email",
+        "test_phone",
+        "test_password",
+        "test_message",
+    ] | None = None
+    title: str | None = Field(default=None, max_length=120)
+    note: str | None = Field(default=None, max_length=1000)
+
+
+class GuidedActionResponse(BaseModel):
+    id: str
+    action_type: str
+    detail: dict[str, Any]
+    synthetic_value_key: str | None
+    result_status: Literal["queued", "completed", "rejected", "failed"]
+    result_detail: str | None
+    occurred_at: datetime
+    completed_at: datetime | None
+
+
+class GuidedEventResponse(BaseModel):
+    id: str
+    event_type: str
+    category: str
+    source: str
+    confidence: Literal["low", "medium", "high"]
+    claim_label: Literal["Observed in guided sandbox"]
+    detail: dict[str, Any]
+    observed_at: datetime
+
+
+class GuidedArtifactResponse(BaseModel):
+    id: str
+    artifact_type: str
+    filename: str
+    local_path: str
+    mime_type: str
+    sha256: str
+    file_size: int = Field(ge=0)
+    claim_label: Literal["Observed in guided sandbox"]
+    created_at: datetime
+
+
+class GuidedBookmarkResponse(BaseModel):
+    id: str
+    action_id: str
+    artifact_id: str
+    title: str
+    note: str | None
+    created_at: datetime
+
+
+class GuidedSessionResponse(BaseModel):
+    id: str
+    sample_id: str
+    status: Literal[
+        "waiting",
+        "starting",
+        "active",
+        "paused",
+        "stopping",
+        "stopped",
+        "timed_out",
+        "emergency_stopped",
+        "partial",
+        "failed",
+    ]
+    progress: int = Field(ge=0, le=100)
+    message: str
+    package_name: str
+    launcher_activity: str | None
+    session_timeout_seconds: int = Field(gt=0)
+    synthetic_profile: dict[str, Any]
+    consented_at: datetime
+    cleanup_status: Literal["pending", "restoring", "restored", "failed"]
+    error_code: str | None
+    error_message: str | None
+    summary: dict[str, Any] | None
+    frame_available: bool
+    created_at: datetime
+    started_at: datetime | None
+    completed_at: datetime | None
+    actions: list[GuidedActionResponse]
+    events: list[GuidedEventResponse]
+    artifacts: list[GuidedArtifactResponse]
+    bookmarks: list[GuidedBookmarkResponse]
+
+
+class GuidedSampleResponse(BaseModel):
+    sample_id: str
+    case_id: str
+    case_number: str
+    case_title: str
+    apk_filename: str
+    sha256: str
+    static_status: AnalysisStepStatus
+    dynamic_status: AnalysisStepStatus
+    sessions: list[GuidedSessionResponse]
+
+
+class GuidedWorkspaceSummaryResponse(BaseModel):
+    sample_count: int = Field(ge=0)
+    session_count: int = Field(ge=0)
+    active_count: int = Field(ge=0)
+    action_count: int = Field(ge=0)
+    bookmark_count: int = Field(ge=0)
+
+
+class GuidedWorkspaceResponse(BaseModel):
+    sandbox_state: SandboxState
+    installation_enabled: bool
+    samples: list[GuidedSampleResponse]
+    summary: GuidedWorkspaceSummaryResponse

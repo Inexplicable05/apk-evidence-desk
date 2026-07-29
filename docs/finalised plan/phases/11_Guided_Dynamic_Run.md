@@ -12,20 +12,20 @@ Extend the Phase 10 collectors with a controlled live session. Use synthetic con
 
 - Android Emulator display/control
 - ADB
-- Phase 10 collectors
+- Phase 10 logcat, AppOps, process, filesystem, video, and PCAP collectors
 - Synthetic data and location provisioning
-- Optional Frida instrumentation
+- Optional future adapter: Frida instrumentation
 
 ## Feature Checklist
 
-- [ ] Start a guided session from a clean snapshot
-- [ ] Display and control the sandbox without exposing host input
-- [ ] Provision clearly labelled synthetic test data
-- [ ] Record officer actions, timestamps, screenshots, video, logs, and network events
-- [ ] Add evidence bookmarks and notes during the run
-- [ ] Warn against real credentials before input is enabled
-- [ ] Support pause, stop, timeout, and emergency termination
-- [ ] Hash artifacts and reset the sandbox when the session ends
+- [x] Start a guided session from a clean snapshot
+- [x] Display and control the sandbox without exposing host input
+- [x] Provision clearly labelled synthetic test data
+- [x] Record officer actions, timestamps, screenshots, video, logs, and network events
+- [x] Add evidence bookmarks and notes during the run
+- [x] Warn against real credentials before input is enabled
+- [x] Support pause, stop, timeout, and emergency termination
+- [x] Hash artifacts and reset the sandbox when the session ends
 
 ## Connections
 
@@ -52,3 +52,16 @@ Extend the Phase 10 collectors with a controlled live session. Use synthetic con
 ## Completion Gate
 
 An officer can explore a suspicious app using synthetic data while every action is auditable and no host or real-person data enters the sandbox.
+
+## Implementation Status
+
+Complete. A fresh Phase 09 check and approved clean snapshot are mandatory for
+every session. Interaction is limited to normalized taps, swipes, Android
+navigation, and backend-generated synthetic values; host keyboard, clipboard,
+drag/drop, and arbitrary file transfer are not exposed. Notes remain outside
+the emulator, while screenshots, bookmarks, video, logs, PCAP, runtime events,
+and action history are preserved and hashed. A failed snapshot restore forces
+the session to a failed state even when evidence collection succeeded.
+
+The feature requires a local Android SDK, emulator, approved AVD, and the Phase
+09 isolation checks. Frida is not required or bundled in this phase.
