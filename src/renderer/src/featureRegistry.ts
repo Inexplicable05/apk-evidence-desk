@@ -47,7 +47,7 @@ export const features: Feature[] = [
     route: "/indicators",
     phase: 7,
     phaseName: "Indicators and Attribution Leads",
-    available: false
+    available: true
   },
   {
     id: "reports",
@@ -101,6 +101,9 @@ export function findFeature(pathname: string): Feature | undefined {
   if (/^\/findings\/[^/]+$/.test(pathname)) {
     return features.find((feature) => feature.id === "findings");
   }
+  if (/^\/indicators\/[^/]+$/.test(pathname)) {
+    return features.find((feature) => feature.id === "indicators");
+  }
   return features.find((feature) => feature.route === pathname);
 }
 
@@ -130,6 +133,18 @@ export function staticSampleIdFromPath(pathname: string): string | null {
 
 export function findingSampleIdFromPath(pathname: string): string | null {
   const match = pathname.match(/^\/findings\/([^/]+)$/);
+  if (!match) {
+    return null;
+  }
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return null;
+  }
+}
+
+export function indicatorSampleIdFromPath(pathname: string): string | null {
+  const match = pathname.match(/^\/indicators\/([^/]+)$/);
   if (!match) {
     return null;
   }

@@ -5,6 +5,7 @@ import { CaseDashboard } from "./components/CaseDashboard";
 import { CaseIntake } from "./components/CaseIntake";
 import { CaseWorkspace } from "./components/CaseWorkspace";
 import { FindingsReview } from "./components/FindingsReview";
+import { IndicatorsWorkspace } from "./components/IndicatorsWorkspace";
 import { Sidebar } from "./components/Sidebar";
 import { StaticAnalysis } from "./components/StaticAnalysis";
 import { SystemOverview } from "./components/SystemOverview";
@@ -13,6 +14,7 @@ import {
   caseIdFromPath,
   findingSampleIdFromPath,
   findFeature,
+  indicatorSampleIdFromPath,
   staticSampleIdFromPath
 } from "./featureRegistry";
 import { useHashRoute } from "./hooks/useHashRoute";
@@ -25,6 +27,7 @@ function Workspace() {
   const caseId = caseIdFromPath(currentPath);
   const staticSampleId = staticSampleIdFromPath(currentPath);
   const findingSampleId = findingSampleIdFromPath(currentPath);
+  const indicatorSampleId = indicatorSampleIdFromPath(currentPath);
 
   useEffect(() => {
     document.querySelector<HTMLElement>(".content")?.scrollTo(0, 0);
@@ -70,6 +73,9 @@ function Workspace() {
         }
         onReviewFindings={(sampleId) =>
           navigate(`/findings/${encodeURIComponent(sampleId)}`)
+        }
+        onReviewIndicators={(sampleId) =>
+          navigate(`/indicators/${encodeURIComponent(sampleId)}`)
         }
       />
     );
@@ -123,6 +129,27 @@ function Workspace() {
         }
         onSelectSample={(sampleId) =>
           navigate(`/findings/${encodeURIComponent(sampleId)}`)
+        }
+      />
+    );
+  } else if (feature?.id === "indicators") {
+    content = (
+      <IndicatorsWorkspace
+        apiBaseUrl={system.backend.apiBaseUrl}
+        serviceError={system.error}
+        initialSampleId={indicatorSampleId}
+        onCreateCase={() => navigate("/new-case")}
+        onOpenCase={(caseId) =>
+          navigate(`/cases/${encodeURIComponent(caseId)}`)
+        }
+        onOpenFindings={(sampleId) =>
+          navigate(`/findings/${encodeURIComponent(sampleId)}`)
+        }
+        onOpenStatic={(sampleId) =>
+          navigate(`/static-analysis/${encodeURIComponent(sampleId)}`)
+        }
+        onSelectSample={(sampleId) =>
+          navigate(`/indicators/${encodeURIComponent(sampleId)}`)
         }
       />
     );

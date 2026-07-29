@@ -1,4 +1,5 @@
-import { mkdir, mkdtemp, stat } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, stat } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -126,13 +127,41 @@ try {
     );
   }
 
-  const fixturePath = path.join(
+  const sourceFixturePath = path.join(
     projectRoot,
     "backend",
     "tests",
     "fixtures",
     "TestActivity_signed_both.apk"
   );
+  const fixturePath = path.join(smokeDataDirectory, "phase-07-fixture.apk");
+  await copyFile(sourceFixturePath, fixturePath);
+  const pythonPath = path.join(
+    projectRoot,
+    ".venv",
+    process.platform === "win32" ? "Scripts/python.exe" : "bin/python"
+  );
+  const fixtureUpdate = spawnSync(
+    pythonPath,
+    [
+      "-c",
+      [
+        "import sys, zipfile",
+        "with zipfile.ZipFile(sys.argv[1], 'a') as archive:",
+        "    archive.writestr(",
+        "        'assets/phase-07-indicators.txt',",
+        "        'https://smoke-correlation.example.org/collect\\n',",
+        "    )"
+      ].join("\n"),
+      fixturePath
+    ],
+    { encoding: "utf8" }
+  );
+  if (fixtureUpdate.status !== 0) {
+    throw new Error(
+      `Could not prepare the Phase 07 fixture: ${fixtureUpdate.stderr}`
+    );
+  }
   const staticRun = await window.evaluate(async (apkPath) => {
     const backend = await window.apkAnalysis.getBackendState();
     if (!backend.apiBaseUrl) {
@@ -354,10 +383,92 @@ try {
 
   await window.getByRole("button", { name: /^Indicators/ }).click();
   await window
-    .getByText("To be built in Phase 07: Indicators and Attribution Leads.")
+    .getByRole("heading", { name: "Technical leads" })
+    .waitFor({ timeout: 30_000 });
+  const domainLead = window
+    .locator(".indicator-row")
+    .filter({ hasText: "smoke-correlation.example.org" })
+    .first();
+  await domainLead.waitFor();
+  await domainLead.click();
+  await window.setViewportSize({ width: 1280, height: 820 });
+  await window.screenshot({
+    path: path.join(artifactDirectory, "phase-07-indicators-overview.png")
+  });
+
+  const indicatorMetrics = await window.evaluate(() => ({
+    viewportWidth: document.documentElement.clientWidth,
+    documentWidth: document.documentElement.scrollWidth,
+    resultWidth: document.querySelector(".indicators-results")?.clientWidth ?? 0,
+    resultScrollWidth:
+      document.querySelector(".indicators-results")?.scrollWidth ?? 0,
+    legalProcessLanguage: document.body.textContent?.includes(
+      "Requires Legal Process"
+    ),
+    noExternalLookup: document.body.textContent?.includes(
+      "No external lookup performed"
+    ),
+    extractedAnchors: [...document.querySelectorAll("a")].some((anchor) =>
+      anchor.textContent?.includes("smoke-correlation.example.org")
+    )
+  }));
+  if (
+    indicatorMetrics.documentWidth > indicatorMetrics.viewportWidth ||
+    indicatorMetrics.resultScrollWidth > indicatorMetrics.resultWidth ||
+    !indicatorMetrics.legalProcessLanguage ||
+    !indicatorMetrics.noExternalLookup ||
+    indicatorMetrics.extractedAnchors
+  ) {
+    throw new Error(
+      `Indicator viewport or safety failure: ${JSON.stringify(indicatorMetrics)}`
+    );
+  }
+
+  await window.setViewportSize({ width: 960, height: 640 });
+  const indicatorDisposition = window.getByLabel("Disposition");
+  await indicatorDisposition.selectOption("relevant");
+  await window
+    .getByPlaceholder(
+      "Record relevance, verification needed, or lawful next step."
+    )
+    .fill("Fixture infrastructure preserved for correlation review.");
+  await window.getByRole("button", { name: "Save review" }).click();
+  await window.getByText(/Last saved/).waitFor({ timeout: 10_000 });
+  await window
+    .getByText("Officer review", { exact: true })
+    .scrollIntoViewIfNeeded();
+  await window.screenshot({
+    path: path.join(artifactDirectory, "phase-07-indicator-review.png")
+  });
+
+  const indicatorRun = await window.evaluate(async () => {
+    const backend = await window.apkAnalysis.getBackendState();
+    const response = await fetch(`${backend.apiBaseUrl}/api/v1/indicators`);
+    const body = await response.json();
+    const selected = body.indicators.find(
+      (indicator) =>
+        indicator.display_value === "smoke-correlation.example.org"
+    );
+    const reviewed = selected?.reviews.find(
+      (review) => review.disposition === "relevant"
+    );
+    if (!selected || !reviewed) {
+      throw new Error("The indicator review was not persisted.");
+    }
+    return {
+      indicatorCount: body.summary.indicator_count,
+      selectedType: selected.indicator_type,
+      evidenceSources: selected.observations.length,
+      reviewedCase: reviewed.case_number
+    };
+  });
+
+  await window.getByRole("button", { name: /^Reports/ }).click();
+  await window
+    .getByText("To be built in Phase 08: Reports and Evidence Export.")
     .waitFor();
   await window.screenshot({
-    path: path.join(artifactDirectory, "phase-06-future-feature-guard.png")
+    path: path.join(artifactDirectory, "phase-07-future-feature-guard.png")
   });
 
   const databasePath = path.join(
@@ -391,10 +502,13 @@ try {
           "artifacts/phase-05-libraries-and-tools.png",
           "artifacts/phase-06-findings-overview.png",
           "artifacts/phase-06-finding-review.png",
-          "artifacts/phase-06-future-feature-guard.png"
+          "artifacts/phase-07-indicators-overview.png",
+          "artifacts/phase-07-indicator-review.png",
+          "artifacts/phase-07-future-feature-guard.png"
         ],
         staticStatus: staticRun.status,
-        findings: findingRun
+        findings: findingRun,
+        indicators: indicatorRun
       },
       null,
       2

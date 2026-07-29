@@ -196,11 +196,22 @@ def test_advanced_indicators_are_deduplicated_and_secrets_are_redacted() -> None
             "source": "assets/config.json",
         },
         {"value": access_key, "source": "assets/config.json"},
+        {
+            "value": (
+                "sha256="
+                "0123456789abcdef0123456789abcdef"
+                "0123456789abcdef0123456789abcdef"
+            ),
+            "source": "assets/checksums.txt",
+        },
+        {"value": "support +91 98765 43210", "source": "assets/help.txt"},
     ]
 
     indicators = extract_indicators(strings)
     url = next(item for item in indicators if item["type"] == "URL")
     secret = next(item for item in indicators if item["type"] == "Secret")
+    file_hash = next(item for item in indicators if item["type"] == "Hash")
+    phone = next(item for item in indicators if item["type"] == "Phone")
 
     assert url["occurrences"] == 2
     assert url["sources"] == ["classes.dex", "assets/config.json"]
@@ -210,6 +221,8 @@ def test_advanced_indicators_are_deduplicated_and_secrets_are_redacted() -> None
         "11633c454bcbece8"
     )
     assert secret["review_status"] == "Needs Expert Review"
+    assert len(file_hash["value"]) == 64
+    assert phone["value"] == "+91 98765 43210"
 
 
 def test_advanced_code_matches_are_not_presented_as_runtime_facts() -> None:

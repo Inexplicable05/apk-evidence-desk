@@ -44,6 +44,7 @@ describe("CaseWorkspace", () => {
         onBack={vi.fn()}
         onAnalyzeSample={vi.fn()}
         onReviewFindings={vi.fn()}
+        onReviewIndicators={vi.fn()}
       />
     );
 

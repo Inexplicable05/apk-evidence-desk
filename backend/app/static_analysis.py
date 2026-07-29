@@ -197,7 +197,8 @@ class StaticAnalysisManager:
             row = connection.execute(
                 """
                 SELECT
-                    s.id, s.case_id, s.evidence_path, s.static_status,
+                    s.id, s.case_id, s.sha256, s.evidence_path,
+                    s.static_status,
                     c.evidence_path AS case_evidence_path
                 FROM samples s
                 JOIN cases c ON c.id = s.case_id
@@ -516,6 +517,7 @@ class StaticAnalysisManager:
         self,
         job_id: str,
         sample_id: str,
+        sample_sha256: str,
         result: dict,
         artifacts: list[dict],
         timestamp: str,
@@ -574,6 +576,22 @@ class StaticAnalysisManager:
                 "Found in APK",
                 manifest_artifact,
             )
+        add(
+            "indicator",
+            "hash",
+            "APK SHA-256",
+            {
+                "type": "Hash",
+                "value": sample_sha256,
+                "sensitive": False,
+                "sources": ["Preserved APK"],
+                "occurrences": 1,
+                "claim_label": "Found in APK",
+                "review_status": "Needs Expert Review",
+            },
+            "Found in APK",
+            result_artifact,
+        )
         add(
             "signature",
             "signing_summary",
@@ -722,7 +740,12 @@ class StaticAnalysisManager:
             job_id, sample["id"], output_directory, tool_version
         )
         evidence = self._evidence_records(
-            job_id, sample["id"], result, artifacts, timestamp
+            job_id,
+            sample["id"],
+            sample["sha256"],
+            result,
+            artifacts,
+            timestamp,
         )
         partial_reasons = result.get("partial_reasons", [])
         status = "partial" if partial_reasons else "completed"

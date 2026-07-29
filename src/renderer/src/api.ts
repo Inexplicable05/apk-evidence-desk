@@ -6,6 +6,9 @@ import type {
   FindingReview,
   FindingSampleListResponse,
   HealthResponse,
+  IndicatorDisposition,
+  IndicatorReview,
+  IndicatorWorkspace,
   IntakeCreateInput,
   IntakeJob,
   OverallAnalysisStatus,
@@ -278,6 +281,39 @@ export function saveFindingReview(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ disposition, note })
+    }
+  );
+}
+
+export function loadIndicatorWorkspace(
+  apiBaseUrl: string,
+  signal?: AbortSignal
+): Promise<IndicatorWorkspace> {
+  return requestJson<IndicatorWorkspace>(
+    apiBaseUrl,
+    "/api/v1/indicators",
+    { signal }
+  );
+}
+
+export function saveIndicatorReview(
+  apiBaseUrl: string,
+  indicatorId: string,
+  caseId: string,
+  disposition: IndicatorDisposition,
+  note: string | null
+): Promise<IndicatorReview> {
+  return requestJson<IndicatorReview>(
+    apiBaseUrl,
+    `/api/v1/indicators/${encodeURIComponent(indicatorId)}/review`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        case_id: caseId,
+        disposition,
+        note
+      })
     }
   );
 }

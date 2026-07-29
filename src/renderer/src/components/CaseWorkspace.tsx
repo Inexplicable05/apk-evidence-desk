@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   FolderOpen,
   ListChecks,
+  RadioTower,
   RefreshCw,
   RotateCcw,
   ScanSearch
@@ -20,6 +21,7 @@ interface CaseWorkspaceProps {
   onBack: () => void;
   onAnalyzeSample: (sampleId: string) => void;
   onReviewFindings: (sampleId: string) => void;
+  onReviewIndicators: (sampleId: string) => void;
 }
 
 const DATE_FORMAT = new Intl.DateTimeFormat(undefined, {
@@ -33,7 +35,8 @@ export function CaseWorkspace({
   caseId,
   onBack,
   onAnalyzeSample,
-  onReviewFindings
+  onReviewFindings,
+  onReviewIndicators
 }: CaseWorkspaceProps) {
   const detail = useCaseDetail(apiBaseUrl, caseId);
   const [busy, setBusy] = useState(false);
@@ -244,6 +247,15 @@ export function CaseWorkspace({
                           onClick={() => onReviewFindings(sample.id)}
                         >
                           <ListChecks aria-hidden="true" />
+                        </button>
+                        <button
+                          className="table-icon-button"
+                          type="button"
+                          aria-label={`Review indicators for ${sample.apk_filename}`}
+                          title="Review indicators"
+                          onClick={() => onReviewIndicators(sample.id)}
+                        >
+                          <RadioTower aria-hidden="true" />
                         </button>
                       </div>
                     </td>

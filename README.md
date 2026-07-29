@@ -19,6 +19,8 @@ reverse-engineering tools.
   SDK signatures, integrity checks, redaction, and optional tool coverage
 - Phase 06 complete: evidence-linked findings, explainable risk rules,
   filtering, case-officer dispositions, and recalculation snapshots
+- Phase 07 complete: normalized indicators, cross-sample correlation,
+  provenance, context flags, lawful-process guardrails, and officer review
 
 See the [phase roadmap](docs/finalised%20plan/phases/00_Phase_Roadmap.md) for
 the complete delivery plan.
@@ -32,6 +34,7 @@ Electron + React + TypeScript
       -> Local evidence storage
       -> Isolated static-analysis worker
       -> Versioned findings rule service
+      -> Indicator normalization and correlation service
       -> Dynamic-analysis workers in later phases
 ```
 
