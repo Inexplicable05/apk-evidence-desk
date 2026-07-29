@@ -2,6 +2,8 @@ import type {
   CaseDetail,
   CaseListResponse,
   CaseStatus,
+  DynamicRun,
+  DynamicWorkspace,
   FindingDisposition,
   FindingReview,
   FindingSampleListResponse,
@@ -35,8 +37,13 @@ async function readErrorMessage(response: Response): Promise<string> {
   try {
     const body = (await response.json()) as {
       error?: { message?: string };
+      detail?: string;
     };
-    return body.error?.message ?? `Local service returned ${response.status}.`;
+    return (
+      body.error?.message ??
+      body.detail ??
+      `Local service returned ${response.status}.`
+    );
   } catch {
     return `Local service returned ${response.status}.`;
   }
@@ -410,6 +417,49 @@ export function cancelSandboxReset(
   return requestJson<SandboxResetJob>(
     apiBaseUrl,
     `/api/v1/sandbox/reset/${encodeURIComponent(jobId)}`,
+    { method: "DELETE" }
+  );
+}
+
+export function loadDynamicWorkspace(
+  apiBaseUrl: string,
+  signal?: AbortSignal
+): Promise<DynamicWorkspace> {
+  return requestJson<DynamicWorkspace>(
+    apiBaseUrl,
+    "/api/v1/dynamic-runs",
+    { signal }
+  );
+}
+
+export function startDynamicRun(
+  apiBaseUrl: string,
+  sampleId: string
+): Promise<DynamicRun> {
+  return requestJson<DynamicRun>(
+    apiBaseUrl,
+    `/api/v1/dynamic-runs/samples/${encodeURIComponent(sampleId)}`,
+    { method: "POST" }
+  );
+}
+
+export function getDynamicRun(
+  apiBaseUrl: string,
+  runId: string
+): Promise<DynamicRun> {
+  return requestJson<DynamicRun>(
+    apiBaseUrl,
+    `/api/v1/dynamic-runs/${encodeURIComponent(runId)}`
+  );
+}
+
+export function cancelDynamicRun(
+  apiBaseUrl: string,
+  runId: string
+): Promise<DynamicRun> {
+  return requestJson<DynamicRun>(
+    apiBaseUrl,
+    `/api/v1/dynamic-runs/${encodeURIComponent(runId)}`,
     { method: "DELETE" }
   );
 }

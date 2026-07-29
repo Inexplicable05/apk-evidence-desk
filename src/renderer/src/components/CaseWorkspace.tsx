@@ -6,6 +6,7 @@ import {
   FolderOpen,
   FileText,
   ListChecks,
+  MonitorPlay,
   RadioTower,
   RefreshCw,
   RotateCcw,
@@ -24,6 +25,7 @@ interface CaseWorkspaceProps {
   onReviewFindings: (sampleId: string) => void;
   onReviewIndicators: (sampleId: string) => void;
   onOpenReports: (caseId: string) => void;
+  onOpenDynamic: (sampleId: string) => void;
 }
 
 const DATE_FORMAT = new Intl.DateTimeFormat(undefined, {
@@ -39,7 +41,8 @@ export function CaseWorkspace({
   onAnalyzeSample,
   onReviewFindings,
   onReviewIndicators,
-  onOpenReports
+  onOpenReports,
+  onOpenDynamic
 }: CaseWorkspaceProps) {
   const detail = useCaseDetail(apiBaseUrl, caseId);
   const [busy, setBusy] = useState(false);
@@ -233,6 +236,15 @@ export function CaseWorkspace({
                     </td>
                     <td>
                       <div className="table-action-group">
+                        <button
+                          className="table-icon-button"
+                          type="button"
+                          aria-label={`Run ${sample.apk_filename} in sandbox`}
+                          title="Open automated dynamic runs"
+                          onClick={() => onOpenDynamic(sample.id)}
+                        >
+                          <MonitorPlay aria-hidden="true" />
+                        </button>
                         <button
                           className="table-icon-button"
                           type="button"

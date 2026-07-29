@@ -760,6 +760,95 @@ export interface SandboxResetJob {
   completed_at: string | null;
 }
 
+export type DynamicRunStatus =
+  | "queued"
+  | "preparing"
+  | "running"
+  | "collecting"
+  | "completed"
+  | "partial"
+  | "failed"
+  | "cancelled"
+  | "timed_out";
+
+export interface DynamicCollector {
+  name: string;
+  status: "pending" | "running" | "completed" | "partial" | "failed";
+  detail: string;
+  started_at: string | null;
+  completed_at: string | null;
+}
+
+export interface DynamicEvent {
+  id: string;
+  event_type: string;
+  category: string;
+  source: string;
+  confidence: "low" | "medium" | "high";
+  claim_label: "Observed in sandbox";
+  detail: Record<string, unknown>;
+  observed_at: string;
+}
+
+export interface DynamicArtifact {
+  id: string;
+  artifact_type: string;
+  filename: string;
+  local_path: string;
+  mime_type: string;
+  sha256: string;
+  file_size: number;
+  claim_label: "Observed in sandbox";
+  created_at: string;
+}
+
+export interface DynamicRun {
+  id: string;
+  sample_id: string;
+  status: DynamicRunStatus;
+  progress: number;
+  message: string;
+  error_code: string | null;
+  error_message: string | null;
+  package_name: string;
+  launcher_activity: string | null;
+  run_timeout_seconds: number;
+  artifact_limit_bytes: number;
+  cleanup_status: "pending" | "restoring" | "restored" | "failed";
+  environment: Record<string, unknown>;
+  summary: Record<string, unknown> | null;
+  created_at: string;
+  started_at: string | null;
+  completed_at: string | null;
+  collectors: DynamicCollector[];
+  events: DynamicEvent[];
+  artifacts: DynamicArtifact[];
+}
+
+export interface DynamicSample {
+  sample_id: string;
+  case_id: string;
+  case_number: string;
+  case_title: string;
+  apk_filename: string;
+  sha256: string;
+  static_status: AnalysisStepStatus;
+  dynamic_status: AnalysisStepStatus;
+  runs: DynamicRun[];
+}
+
+export interface DynamicWorkspace {
+  sandbox_state: SandboxState;
+  installation_enabled: boolean;
+  samples: DynamicSample[];
+  summary: {
+    sample_count: number;
+    run_count: number;
+    active_count: number;
+    observed_event_count: number;
+  };
+}
+
 export interface ElectronBridge {
   getBackendState: () => Promise<BackendState>;
   restartBackend: () => Promise<BackendState>;

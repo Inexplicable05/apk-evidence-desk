@@ -20,6 +20,10 @@ class Settings:
     sandbox_boot_timeout_seconds: int = 180
     sandbox_minimum_disk_bytes: int = 20 * 1024 * 1024 * 1024
     sandbox_minimum_ram_bytes: int = 8 * 1024 * 1024 * 1024
+    dynamic_run_timeout_seconds: int = 90
+    dynamic_boot_timeout_seconds: int = 180
+    dynamic_max_artifact_bytes: int = 512 * 1024 * 1024
+    dynamic_screen_record_seconds: int = 30
 
     def __post_init__(self) -> None:
         if self.sandbox_directory is None:

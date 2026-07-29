@@ -26,6 +26,17 @@ from .cases import (
 )
 from .config import Settings
 from .db import check_database, run_migrations
+from .dynamic import (
+    DynamicArtifactIntegrityError,
+    DynamicArtifactNotFoundError,
+    DynamicRunError,
+    DynamicRunManager,
+    DynamicRunNotFoundError,
+    DynamicSampleNotFoundError,
+    dynamic_artifact,
+    get_dynamic_run,
+    list_dynamic_workspace,
+)
 from .features import FEATURES
 from .findings import (
     FindingNotFoundError,
@@ -54,6 +65,8 @@ from .schemas import (
     CaseDetailResponse,
     CaseListResponse,
     FeatureListResponse,
+    DynamicRunResponse,
+    DynamicWorkspaceResponse,
     FindingReviewRequest,
     FindingReviewResponse,
     FindingSampleListResponse,
@@ -119,12 +132,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         application.state.sandbox_reset_manager = SandboxResetManager(
             current_settings
         )
+        application.state.dynamic_run_manager = DynamicRunManager(
+            current_settings
+        )
         record_event(
             current_settings.database_path,
             "service_started",
             f"schema_version={schema_version}",
         )
         yield
+        application.state.dynamic_run_manager.shutdown()
         application.state.static_manager.shutdown()
         application.state.intake_manager.shutdown()
         application.state.sandbox_reset_manager.shutdown()
@@ -371,6 +388,79 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 status_code=404,
                 detail="The sandbox reset job was not found.",
             ) from error
+
+    @application.get(
+        "/api/v1/dynamic-runs",
+        response_model=DynamicWorkspaceResponse,
+    )
+    def dynamic_workspace() -> DynamicWorkspaceResponse:
+        return DynamicWorkspaceResponse(
+            **list_dynamic_workspace(current_settings)
+        )
+
+    @application.post(
+        "/api/v1/dynamic-runs/samples/{sample_id}",
+        response_model=DynamicRunResponse,
+        status_code=202,
+    )
+    def create_dynamic_run(sample_id: str) -> DynamicRunResponse:
+        try:
+            return DynamicRunResponse(
+                **application.state.dynamic_run_manager.create(sample_id)
+            )
+        except DynamicSampleNotFoundError as error:
+            raise HTTPException(
+                status_code=404,
+                detail="The requested APK sample was not found.",
+            ) from error
+        except DynamicRunError as error:
+            raise HTTPException(status_code=409, detail=str(error)) from error
+
+    @application.get(
+        "/api/v1/dynamic-runs/{run_id}",
+        response_model=DynamicRunResponse,
+    )
+    def dynamic_run_status(run_id: str) -> DynamicRunResponse:
+        try:
+            return DynamicRunResponse(
+                **get_dynamic_run(current_settings.database_path, run_id)
+            )
+        except DynamicRunNotFoundError as error:
+            raise HTTPException(
+                status_code=404,
+                detail="The requested dynamic run was not found.",
+            ) from error
+
+    @application.delete(
+        "/api/v1/dynamic-runs/{run_id}",
+        response_model=DynamicRunResponse,
+    )
+    def cancel_dynamic_run(run_id: str) -> DynamicRunResponse:
+        try:
+            return DynamicRunResponse(
+                **application.state.dynamic_run_manager.cancel(run_id)
+            )
+        except DynamicRunNotFoundError as error:
+            raise HTTPException(
+                status_code=404,
+                detail="The requested dynamic run was not found.",
+            ) from error
+
+    @application.get("/api/v1/dynamic-artifacts/{artifact_id}")
+    def download_dynamic_artifact(artifact_id: str) -> FileResponse:
+        try:
+            path, mime_type, filename = dynamic_artifact(
+                current_settings.database_path,
+                artifact_id,
+            )
+        except DynamicArtifactNotFoundError as error:
+            raise HTTPException(
+                status_code=404,
+                detail="The dynamic artifact was not found.",
+            ) from error
+        except DynamicArtifactIntegrityError as error:
+            raise HTTPException(status_code=409, detail=str(error)) from error
+        return FileResponse(path, media_type=mime_type, filename=filename)
 
     @application.get("/api/v1/cases", response_model=CaseListResponse)
     def case_list(

@@ -11,6 +11,7 @@ import {
   ScanSearch,
   Settings,
   ShieldCheck,
+  Smartphone,
   TriangleAlert
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -30,6 +31,7 @@ const icons: Record<string, LucideIcon> = {
   indicators: RadioTower,
   reports: FileText,
   sandbox: ShieldCheck,
+  "guided-run": Smartphone,
   "evidence-graph": Network,
   sync: Cloud,
   settings: Settings
@@ -53,9 +55,10 @@ export function Sidebar({ currentPath, onNavigate }: SidebarProps) {
           const Icon = icons[feature.id];
           const isActive =
             currentPath === feature.route ||
-            (feature.id === "cases" && currentPath.startsWith("/cases/")) ||
-            (feature.id === "static-analysis" &&
-              currentPath.startsWith("/static-analysis/"));
+            (feature.route !== "/" &&
+              currentPath.startsWith(`${feature.route}/`)) ||
+            (feature.id === "sandbox" &&
+              currentPath.startsWith("/sandbox/"));
           return (
             <button
               className={`nav-item${isActive ? " active" : ""}`}

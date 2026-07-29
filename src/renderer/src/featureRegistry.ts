@@ -66,6 +66,14 @@ export const features: Feature[] = [
     available: true
   },
   {
+    id: "guided-run",
+    label: "Guided Dynamic",
+    route: "/guided-run",
+    phase: 11,
+    phaseName: "Guided Dynamic Run",
+    available: false
+  },
+  {
     id: "evidence-graph",
     label: "Evidence Graph",
     route: "/evidence-graph",
@@ -106,6 +114,9 @@ export function findFeature(pathname: string): Feature | undefined {
   }
   if (/^\/reports\/[^/]+$/.test(pathname)) {
     return features.find((feature) => feature.id === "reports");
+  }
+  if (/^\/sandbox\/runs(?:\/[^/]+)?$/.test(pathname)) {
+    return features.find((feature) => feature.id === "sandbox");
   }
   return features.find((feature) => feature.route === pathname);
 }
@@ -160,6 +171,18 @@ export function indicatorSampleIdFromPath(pathname: string): string | null {
 
 export function reportCaseIdFromPath(pathname: string): string | null {
   const match = pathname.match(/^\/reports\/([^/]+)$/);
+  if (!match) {
+    return null;
+  }
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return null;
+  }
+}
+
+export function dynamicSampleIdFromPath(pathname: string): string | null {
+  const match = pathname.match(/^\/sandbox\/runs\/([^/]+)$/);
   if (!match) {
     return null;
   }

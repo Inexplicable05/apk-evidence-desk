@@ -25,6 +25,8 @@ reverse-engineering tools.
   versioned evidence snapshots, integrity manifests, and hashed evidence packages
 - Phase 09 complete: Android toolchain and AVD detection, disposable-profile
   approval, firewall isolation checks, clean-reset proof, and execution gating
+- Phase 10 complete: gated automated emulator runs, bounded passive observation,
+  runtime collectors, hashed artifacts, cancellation, and verified clean reset
 
 See the [phase roadmap](docs/finalised%20plan/phases/00_Phase_Roadmap.md) for
 the complete delivery plan.
@@ -41,13 +43,13 @@ Electron + React + TypeScript
       -> Indicator normalization and correlation service
       -> Immutable report and evidence export service
       -> Android sandbox readiness and reset controller
-      -> Dynamic-analysis workers in Phases 10-11
+      -> Automated dynamic-analysis worker
+      -> Guided dynamic-analysis worker in Phase 11
 ```
 
-The application runs locally and works offline. APK files must never be
-executed on the Windows host. Runtime analysis will only occur inside an
-isolated Android sandbox. Phase 09 prepares and proves that boundary; APK
-execution begins only in later phases.
+The application runs locally and works offline. APK files are never executed
+on the Windows host. Phase 10 permits runtime analysis only after Phase 09
+proves the isolated Android sandbox and clean reset boundary.
 
 ## Development
 

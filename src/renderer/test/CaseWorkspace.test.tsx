@@ -46,6 +46,7 @@ describe("CaseWorkspace", () => {
         onReviewFindings={vi.fn()}
         onReviewIndicators={vi.fn()}
         onOpenReports={vi.fn()}
+        onOpenDynamic={vi.fn()}
       />
     );
 

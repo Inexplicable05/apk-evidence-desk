@@ -11,23 +11,22 @@ Model the run lifecycle and progress first. Start all collectors before launch, 
 ## Tools
 
 - Android Emulator and ADB
-- MobSF Dynamic Analyzer
-- logcat
-- mitmproxy or MobSF proxy
-- Screen capture and filesystem snapshot tools
-- Optional Frida API monitor
+- logcat, AppOps, UI Automator, and process/service inspection
+- Emulator packet capture and built-in PCAP normalization
+- Android screenshot, screen recording, and filesystem comparison tools
+- Optional future adapters: MobSF, mitmproxy, and Frida
 
 ## Feature Checklist
 
-- [ ] Install and launch the selected APK in a clean sandbox
-- [ ] Capture startup, crashes, processes, services, and permission prompts
-- [ ] Capture DNS, destination, protocol, TLS, and proxy-visible traffic
-- [ ] Capture screenshots and bounded screen recording
-- [ ] Compare filesystem state before and after execution
-- [ ] Record observable SMS, contacts, location, camera, microphone, clipboard, and device-ID access
-- [ ] Record loaded DEX/native libraries and observable API activity
-- [ ] Stop collectors, hash artifacts, and persist run status
-- [ ] Reset the sandbox after success, failure, timeout, or cancellation
+- [x] Install and launch the selected APK in a clean sandbox
+- [x] Capture startup, crashes, processes, services, and permission prompts
+- [x] Capture DNS, destination, protocol, TLS-likely, and proxy visibility
+- [x] Capture screenshots and bounded screen recording
+- [x] Compare filesystem state before and after execution
+- [x] Record observable SMS, contacts, location, camera, microphone, clipboard, and device-ID access
+- [x] Record loaded DEX/native libraries and observable API activity
+- [x] Stop collectors, hash artifacts, and persist run status
+- [x] Reset the sandbox after success, failure, timeout, or cancellation
 
 ## Connections
 
@@ -48,9 +47,15 @@ Model the run lifecycle and progress first. Start all collectors before launch, 
 1. Define dynamic run, event, artifact, and collector contracts.
 2. Build queued, preparing, running, collecting, partial, failed, and complete states.
 3. Implement sandbox install/launch and collectors behind adapters.
-4. Normalize runtime evidence and link it to static findings.
+4. Normalize runtime evidence for reports and later finding/indicator correlation.
 5. Test lifecycle cleanup with benign, crashing, offline, and timeout fixtures.
 
 ## Completion Gate
 
 One action produces a bounded, auditable baseline run whose artifacts survive while the sandbox itself returns to clean state.
+
+## Implementation Status
+
+Complete. Runtime evidence is labelled `Observed in sandbox`; failures and
+cancellations preserve available artifacts, while any reset failure prevents a
+successful run result.
