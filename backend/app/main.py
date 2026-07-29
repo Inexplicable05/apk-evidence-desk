@@ -27,6 +27,14 @@ from .cases import (
 from .config import Settings
 from .db import check_database, run_migrations
 from .features import FEATURES
+from .findings import (
+    FindingNotFoundError,
+    FindingRecalculationError,
+    FindingReviewError,
+    list_finding_samples,
+    recalculate_sample,
+    review_finding,
+)
 from .intake import (
     IntakeAttachment,
     IntakeJob,
@@ -40,12 +48,16 @@ from .schemas import (
     CaseDetailResponse,
     CaseListResponse,
     FeatureListResponse,
+    FindingReviewRequest,
+    FindingReviewResponse,
+    FindingSampleListResponse,
     HealthResponse,
     IntakeCreateRequest,
     IntakeJobResponse,
     IntakeResultResponse,
     ReadinessItem,
     ReadinessResponse,
+    RiskSnapshotResponse,
     StaticJobResponse,
     StaticSampleListResponse,
 )
@@ -340,6 +352,55 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ) from error
         record_event(current_settings.database_path, "case_opened", case_id)
         return AuditEventResponse()
+
+    @application.get(
+        "/api/v1/findings/samples",
+        response_model=FindingSampleListResponse,
+    )
+    def finding_samples() -> FindingSampleListResponse:
+        return FindingSampleListResponse(
+            samples=list_finding_samples(current_settings.database_path)
+        )
+
+    @application.post(
+        "/api/v1/findings/samples/{sample_id}/recalculate",
+        response_model=RiskSnapshotResponse,
+    )
+    def recalculate_findings(sample_id: str) -> RiskSnapshotResponse:
+        try:
+            return RiskSnapshotResponse(
+                **recalculate_sample(
+                    current_settings.database_path,
+                    sample_id,
+                )
+            )
+        except FindingRecalculationError as error:
+            raise HTTPException(status_code=409, detail=str(error)) from error
+
+    @application.post(
+        "/api/v1/findings/{finding_id}/review",
+        response_model=FindingReviewResponse,
+    )
+    def update_finding_review(
+        finding_id: str,
+        payload: FindingReviewRequest,
+    ) -> FindingReviewResponse:
+        try:
+            return FindingReviewResponse(
+                **review_finding(
+                    current_settings.database_path,
+                    finding_id,
+                    payload.disposition,
+                    payload.note,
+                )
+            )
+        except FindingNotFoundError as error:
+            raise HTTPException(
+                status_code=404,
+                detail="The current finding was not found.",
+            ) from error
+        except FindingReviewError as error:
+            raise HTTPException(status_code=409, detail=str(error)) from error
 
     def intake_response(job: IntakeJob) -> IntakeJobResponse:
         result = (

@@ -17,6 +17,8 @@ reverse-engineering tools.
   analysis
 - Phase 05 complete: embedded-file inventory, DEX code clues, indicators,
   SDK signatures, integrity checks, redaction, and optional tool coverage
+- Phase 06 complete: evidence-linked findings, explainable risk rules,
+  filtering, case-officer dispositions, and recalculation snapshots
 
 See the [phase roadmap](docs/finalised%20plan/phases/00_Phase_Roadmap.md) for
 the complete delivery plan.
@@ -28,7 +30,9 @@ Electron + React + TypeScript
   -> Local FastAPI service
       -> SQLite case database
       -> Local evidence storage
-      -> Static and dynamic analysis workers in later phases
+      -> Isolated static-analysis worker
+      -> Versioned findings rule service
+      -> Dynamic-analysis workers in later phases
 ```
 
 The application runs locally and works offline. APK files must never be

@@ -4,12 +4,14 @@ import { AppErrorBoundary } from "./components/AppErrorBoundary";
 import { CaseDashboard } from "./components/CaseDashboard";
 import { CaseIntake } from "./components/CaseIntake";
 import { CaseWorkspace } from "./components/CaseWorkspace";
+import { FindingsReview } from "./components/FindingsReview";
 import { Sidebar } from "./components/Sidebar";
 import { StaticAnalysis } from "./components/StaticAnalysis";
 import { SystemOverview } from "./components/SystemOverview";
 import { UnavailableFeature } from "./components/UnavailableFeature";
 import {
   caseIdFromPath,
+  findingSampleIdFromPath,
   findFeature,
   staticSampleIdFromPath
 } from "./featureRegistry";
@@ -22,6 +24,7 @@ function Workspace() {
   const feature = findFeature(currentPath);
   const caseId = caseIdFromPath(currentPath);
   const staticSampleId = staticSampleIdFromPath(currentPath);
+  const findingSampleId = findingSampleIdFromPath(currentPath);
 
   useEffect(() => {
     document.querySelector<HTMLElement>(".content")?.scrollTo(0, 0);
@@ -65,6 +68,9 @@ function Workspace() {
         onAnalyzeSample={(sampleId) =>
           navigate(`/static-analysis/${encodeURIComponent(sampleId)}`)
         }
+        onReviewFindings={(sampleId) =>
+          navigate(`/findings/${encodeURIComponent(sampleId)}`)
+        }
       />
     );
   } else if (feature?.id === "cases") {
@@ -99,6 +105,24 @@ function Workspace() {
         }
         onSelectSample={(sampleId) =>
           navigate(`/static-analysis/${encodeURIComponent(sampleId)}`)
+        }
+      />
+    );
+  } else if (feature?.id === "findings") {
+    content = (
+      <FindingsReview
+        apiBaseUrl={system.backend.apiBaseUrl}
+        serviceError={system.error}
+        initialSampleId={findingSampleId}
+        onCreateCase={() => navigate("/new-case")}
+        onOpenCase={(caseId) =>
+          navigate(`/cases/${encodeURIComponent(caseId)}`)
+        }
+        onOpenStatic={(sampleId) =>
+          navigate(`/static-analysis/${encodeURIComponent(sampleId)}`)
+        }
+        onSelectSample={(sampleId) =>
+          navigate(`/findings/${encodeURIComponent(sampleId)}`)
         }
       />
     );

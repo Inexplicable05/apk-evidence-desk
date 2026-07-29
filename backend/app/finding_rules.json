@@ -1,0 +1,239 @@
+{
+  "version": "1.0.0",
+  "scoring": {
+    "severity_points": {
+      "low": 10,
+      "medium": 30,
+      "high": 60,
+      "critical": 100
+    },
+    "confidence_percent": {
+      "low": 30,
+      "medium": 60,
+      "high": 100
+    },
+    "analysis_percent": {
+      "static_possible": 75,
+      "dynamic_observed": 100
+    },
+    "high_threshold": 90,
+    "critical_threshold": 160
+  },
+  "rules": [
+    {
+      "id": "high_risk_phone_access",
+      "category": "Phone Access Requested",
+      "title": "Sensitive phone access is requested",
+      "severity": "high",
+      "confidence": "high",
+      "analysis_type": "static",
+      "claim_status": "possible",
+      "match": {
+        "category": "permission",
+        "value_fields": {
+          "risk": "high"
+        }
+      },
+      "why_it_matters": "The app asks for access that may expose private communications, location, audio, camera content, or other sensitive phone data.",
+      "recommended_next_step": "Review the requested permissions in context and use a controlled dynamic run to determine whether the access is granted and used."
+    },
+    {
+      "id": "medium_risk_phone_access",
+      "category": "Phone Access Requested",
+      "title": "Additional sensitive phone access is requested",
+      "severity": "medium",
+      "confidence": "high",
+      "analysis_type": "static",
+      "claim_status": "possible",
+      "match": {
+        "category": "permission",
+        "value_fields": {
+          "risk": "medium"
+        }
+      },
+      "why_it_matters": "The requested access may reveal device, network, location, installed-app, or background-operation information.",
+      "recommended_next_step": "Confirm whether the permission is necessary for the stated purpose of the app and observe whether it is requested during a controlled run."
+    },
+    {
+      "id": "special_access_setup",
+      "category": "App Behavior Setup",
+      "title": "Powerful background or monitoring access is configured",
+      "severity": "high",
+      "confidence": "high",
+      "analysis_type": "static",
+      "claim_status": "possible",
+      "match": {
+        "category": "behavior",
+        "evidence_types": [
+          "accessibility_service",
+          "device_admin",
+          "vpn_service",
+          "notification_listener",
+          "boot_start",
+          "screen_overlay"
+        ]
+      },
+      "why_it_matters": "These Android capabilities can support monitoring, persistence, traffic control, notification access, or deceptive overlays.",
+      "recommended_next_step": "Verify the declared service purpose and use a sandbox to observe whether the capability is enabled or used."
+    },
+    {
+      "id": "unprotected_exported_components",
+      "category": "App Behavior Setup",
+      "title": "Externally accessible app components need review",
+      "severity": "medium",
+      "confidence": "high",
+      "analysis_type": "static",
+      "claim_status": "possible",
+      "match": {
+        "category": "component",
+        "value_fields": {
+          "exported": true,
+          "permission": null
+        }
+      },
+      "why_it_matters": "Another app may be able to call these components when no protecting permission is declared.",
+      "recommended_next_step": "Have a mobile-security analyst confirm whether each exported component accepts sensitive input or exposes protected data."
+    },
+    {
+      "id": "insecure_app_configuration",
+      "category": "App Behavior Setup",
+      "title": "Risk-relevant application settings are enabled",
+      "severity": "medium",
+      "confidence": "high",
+      "analysis_type": "static",
+      "claim_status": "possible",
+      "match": {
+        "category": "behavior",
+        "evidence_types": [
+          "debuggable",
+          "allow_backup",
+          "uses_cleartext_traffic"
+        ],
+        "value_equals": true
+      },
+      "why_it_matters": "Debugging, backup, or cleartext-network settings can increase exposure of application data or communications.",
+      "recommended_next_step": "Confirm the setting against the app's purpose and review associated data storage and network behavior."
+    },
+    {
+      "id": "high_severity_code_clues",
+      "category": "Hidden or Suspicious Code",
+      "title": "High-severity code capabilities need expert review",
+      "severity": "high",
+      "confidence": "medium",
+      "analysis_type": "static",
+      "claim_status": "possible",
+      "match": {
+        "category": "code_finding",
+        "value_fields": {
+          "severity": "high"
+        }
+      },
+      "why_it_matters": "The code contains references associated with sensitive or potentially harmful behavior, but a static match does not prove execution.",
+      "recommended_next_step": "Refer the matched source context to a mobile-malware analyst and prioritize controlled runtime confirmation."
+    },
+    {
+      "id": "medium_severity_code_clues",
+      "category": "Hidden or Suspicious Code",
+      "title": "Code may hide or extend application behavior",
+      "severity": "medium",
+      "confidence": "medium",
+      "analysis_type": "static",
+      "claim_status": "possible",
+      "match": {
+        "category": "code_finding",
+        "value_fields": {
+          "severity": "medium"
+        }
+      },
+      "why_it_matters": "Reflection, native code, web bridges, or similar mechanisms can make static review less complete.",
+      "recommended_next_step": "Review the referenced methods and observe the app in an isolated runtime before drawing a behavioral conclusion."
+    },
+    {
+      "id": "network_candidates",
+      "category": "Internet Connections Found in Code",
+      "title": "Network addresses are embedded in the app",
+      "severity": "low",
+      "confidence": "high",
+      "analysis_type": "static",
+      "claim_status": "possible",
+      "match": {
+        "category": "indicator",
+        "evidence_types": [
+          "url",
+          "domain",
+          "ip_address",
+          "network_port"
+        ]
+      },
+      "why_it_matters": "Embedded network addresses can provide infrastructure leads, but they may be unused, test, decoy, or third-party values.",
+      "recommended_next_step": "Keep the values as non-clickable leads and confirm actual contact through isolated network observation before enrichment."
+    },
+    {
+      "id": "embedded_secrets",
+      "category": "Sensitive Information Found",
+      "title": "A possible credential or secret is embedded",
+      "severity": "medium",
+      "confidence": "high",
+      "analysis_type": "static",
+      "claim_status": "possible",
+      "match": {
+        "category": "indicator",
+        "evidence_types": [
+          "secret"
+        ]
+      },
+      "why_it_matters": "Embedded keys or tokens may expose connected services or provide investigative leads if validated lawfully.",
+      "recommended_next_step": "Keep the value redacted in ordinary views, preserve its fingerprint, and refer validation to an authorized technical analyst."
+    },
+    {
+      "id": "account_and_financial_leads",
+      "category": "Investigation Leads",
+      "title": "Account or financial identifiers are embedded",
+      "severity": "low",
+      "confidence": "high",
+      "analysis_type": "static",
+      "claim_status": "possible",
+      "match": {
+        "category": "indicator",
+        "evidence_types": [
+          "account_or_email",
+          "payment_id",
+          "cryptocurrency_wallet"
+        ]
+      },
+      "why_it_matters": "These identifiers may connect the APK to communication or financial infrastructure, but they do not identify an operator by themselves.",
+      "recommended_next_step": "Correlate the identifier with case evidence and obtain provider records only through the appropriate lawful process."
+    },
+    {
+      "id": "packing_or_obfuscation",
+      "category": "Hidden or Suspicious Code",
+      "title": "Static-analysis coverage may be reduced",
+      "severity": "medium",
+      "confidence": "medium",
+      "analysis_type": "static",
+      "claim_status": "possible",
+      "match": {
+        "category": "protection"
+      },
+      "why_it_matters": "Packing, obfuscation, or native-heavy code can conceal behavior from ordinary static inspection.",
+      "recommended_next_step": "Refer the APK for specialist deobfuscation or native-code review and compare results with a controlled dynamic run."
+    },
+    {
+      "id": "archive_integrity_anomaly",
+      "category": "APK Integrity",
+      "title": "The APK archive contains an integrity anomaly",
+      "severity": "medium",
+      "confidence": "high",
+      "analysis_type": "static",
+      "claim_status": "possible",
+      "match": {
+        "category": "integrity",
+        "value_fields": {
+          "status": "found"
+        }
+      },
+      "why_it_matters": "Unsafe paths, duplicate entries, encryption, extreme compression, corruption, or future timestamps can indicate tampering or unusual packaging.",
+      "recommended_next_step": "Preserve the original hash and refer the affected entries for expert comparison with a trusted APK when available."
+    }
+  ]
+}

@@ -287,11 +287,77 @@ try {
   });
 
   await window.getByRole("button", { name: /^Findings/ }).click();
+  await window.getByText("Explainable risk result", { exact: true }).waitFor({
+    timeout: 30_000
+  });
+  await window.setViewportSize({ width: 1280, height: 820 });
+  await window.screenshot({
+    path: path.join(artifactDirectory, "phase-06-findings-overview.png")
+  });
+
+  const findingsMetrics = await window.evaluate(() => ({
+    viewportWidth: document.documentElement.clientWidth,
+    documentWidth: document.documentElement.scrollWidth,
+    resultWidth: document.querySelector(".findings-results")?.clientWidth ?? 0,
+    resultScrollWidth:
+      document.querySelector(".findings-results")?.scrollWidth ?? 0,
+    possibleLanguage: document.body.textContent?.includes(
+      "Possible static capability"
+    )
+  }));
+  if (
+    findingsMetrics.documentWidth > findingsMetrics.viewportWidth ||
+    findingsMetrics.resultScrollWidth > findingsMetrics.resultWidth ||
+    !findingsMetrics.possibleLanguage
+  ) {
+    throw new Error(
+      `Findings viewport or claim-language failure: ${JSON.stringify(findingsMetrics)}`
+    );
+  }
+
+  await window.setViewportSize({ width: 960, height: 640 });
+  const reviewDisposition = window.getByLabel("Disposition");
+  await reviewDisposition.selectOption("needs_expert");
   await window
-    .getByText("To be built in Phase 06: Findings and Risk Review.")
+    .getByPlaceholder(
+      "Record case relevance, limitations, or referral details"
+    )
+    .fill("Fixture finding referred for expert confirmation.");
+  await window.getByRole("button", { name: "Save review" }).click();
+  await window
+    .getByText("Last recorded by Automated verification")
+    .waitFor({ timeout: 10_000 });
+  await window
+    .getByText("Case officer review", { exact: true })
+    .scrollIntoViewIfNeeded();
+  await window.screenshot({
+    path: path.join(artifactDirectory, "phase-06-finding-review.png")
+  });
+
+  const findingRun = await window.evaluate(async () => {
+    const backend = await window.apkAnalysis.getBackendState();
+    const response = await fetch(`${backend.apiBaseUrl}/api/v1/findings/samples`);
+    const body = await response.json();
+    const selected = body.samples[0];
+    const reviewed = selected.snapshot.findings.find(
+      (finding) => finding.review.disposition === "needs_expert"
+    );
+    if (!reviewed) {
+      throw new Error("The finding disposition was not persisted.");
+    }
+    return {
+      overallRisk: selected.snapshot.overall_risk,
+      findingCount: selected.snapshot.findings.length,
+      reviewedRule: reviewed.rule_id
+    };
+  });
+
+  await window.getByRole("button", { name: /^Indicators/ }).click();
+  await window
+    .getByText("To be built in Phase 07: Indicators and Attribution Leads.")
     .waitFor();
   await window.screenshot({
-    path: path.join(artifactDirectory, "phase-04-future-feature-guard.png")
+    path: path.join(artifactDirectory, "phase-06-future-feature-guard.png")
   });
 
   const databasePath = path.join(
@@ -323,9 +389,12 @@ try {
           "artifacts/phase-05-code-and-files.png",
           "artifacts/phase-05-review-leads.png",
           "artifacts/phase-05-libraries-and-tools.png",
-          "artifacts/phase-04-future-feature-guard.png"
+          "artifacts/phase-06-findings-overview.png",
+          "artifacts/phase-06-finding-review.png",
+          "artifacts/phase-06-future-feature-guard.png"
         ],
-        staticStatus: staticRun.status
+        staticStatus: staticRun.status,
+        findings: findingRun
       },
       null,
       2

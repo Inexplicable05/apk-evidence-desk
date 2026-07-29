@@ -405,6 +405,93 @@ export interface StaticSampleListResponse {
   samples: StaticSample[];
 }
 
+export type RiskLevel =
+  | "low"
+  | "medium"
+  | "high"
+  | "critical"
+  | "needs_expert_review";
+export type FindingSeverity = "low" | "medium" | "high" | "critical";
+export type FindingConfidence = "low" | "medium" | "high";
+export type FindingDisposition =
+  | "unreviewed"
+  | "relevant"
+  | "not_relevant"
+  | "needs_expert"
+  | "referred";
+
+export interface FindingSource {
+  evidence_id: string;
+  display_name: string;
+  value_summary: string;
+  claim_label: string;
+  tool_name: string;
+  tool_version: string;
+  artifact_id: string;
+  artifact_type: string;
+  artifact_sha256: string;
+}
+
+export interface FindingReview {
+  disposition: FindingDisposition;
+  note: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  updated_at: string | null;
+}
+
+export interface RiskFinding {
+  id: string;
+  rule_id: string;
+  category: string;
+  title: string;
+  severity: FindingSeverity;
+  confidence: FindingConfidence;
+  analysis_type: "static" | "dynamic";
+  claim_status: "possible" | "observed";
+  why_it_matters: string;
+  recommended_next_step: string;
+  evidence_ids: string[];
+  sources: FindingSource[];
+  evidence_conflict: boolean;
+  conflict_note: string | null;
+  score_contribution: number;
+  review: FindingReview;
+}
+
+export interface RiskSnapshot {
+  id: string;
+  static_job_id: string;
+  rule_set_version: string;
+  evidence_fingerprint: string;
+  overall_risk: RiskLevel;
+  risk_points: number;
+  coverage_status: "complete" | "partial";
+  coverage_note: string | null;
+  explanation: string[];
+  generated_at: string;
+  findings: RiskFinding[];
+}
+
+export interface FindingSample {
+  sample_id: string;
+  case_id: string;
+  case_number: string;
+  case_title: string;
+  case_status: CaseStatus;
+  apk_filename: string;
+  sha256: string;
+  file_size: number | null;
+  static_status: AnalysisStepStatus;
+  latest_job_status: StaticJobStatus | null;
+  snapshot_stale: boolean;
+  snapshot: RiskSnapshot | null;
+}
+
+export interface FindingSampleListResponse {
+  samples: FindingSample[];
+}
+
 export interface ElectronBridge {
   getBackendState: () => Promise<BackendState>;
   restartBackend: () => Promise<BackendState>;

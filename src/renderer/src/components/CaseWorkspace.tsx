@@ -4,6 +4,7 @@ import {
   Archive,
   ArrowLeft,
   FolderOpen,
+  ListChecks,
   RefreshCw,
   RotateCcw,
   ScanSearch
@@ -18,6 +19,7 @@ interface CaseWorkspaceProps {
   caseId: string;
   onBack: () => void;
   onAnalyzeSample: (sampleId: string) => void;
+  onReviewFindings: (sampleId: string) => void;
 }
 
 const DATE_FORMAT = new Intl.DateTimeFormat(undefined, {
@@ -30,7 +32,8 @@ export function CaseWorkspace({
   serviceError,
   caseId,
   onBack,
-  onAnalyzeSample
+  onAnalyzeSample,
+  onReviewFindings
 }: CaseWorkspaceProps) {
   const detail = useCaseDetail(apiBaseUrl, caseId);
   const [busy, setBusy] = useState(false);
@@ -223,15 +226,26 @@ export function CaseWorkspace({
                       <CaseStatusLabel value={sample.report_status} />
                     </td>
                     <td>
-                      <button
-                        className="table-icon-button"
-                        type="button"
-                        aria-label={`Analyze ${sample.apk_filename}`}
-                        title="Open static analysis"
-                        onClick={() => onAnalyzeSample(sample.id)}
-                      >
-                        <ScanSearch aria-hidden="true" />
-                      </button>
+                      <div className="table-action-group">
+                        <button
+                          className="table-icon-button"
+                          type="button"
+                          aria-label={`Analyze ${sample.apk_filename}`}
+                          title="Open static analysis"
+                          onClick={() => onAnalyzeSample(sample.id)}
+                        >
+                          <ScanSearch aria-hidden="true" />
+                        </button>
+                        <button
+                          className="table-icon-button"
+                          type="button"
+                          aria-label={`Review findings for ${sample.apk_filename}`}
+                          title="Review findings"
+                          onClick={() => onReviewFindings(sample.id)}
+                        >
+                          <ListChecks aria-hidden="true" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
