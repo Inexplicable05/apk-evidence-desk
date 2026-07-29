@@ -10,6 +10,7 @@ from zipfile import ZipFile
 
 from fastapi.testclient import TestClient
 
+from backend.app.advanced_static import extract_indicators, match_code_rules
 from backend.app.config import Settings
 from backend.app.db import connect, run_migrations
 from backend.app.main import create_app
@@ -114,7 +115,16 @@ def test_worker_extracts_identity_components_and_certificate(
     assert result["signature"]["detected_schemes"]["v2"] is True
     assert len(result["signature"]["certificates"][0]["sha256"]) == 64
     assert result["components"][0]["claim_label"] == "Found in APK"
+    assert result["advanced"]["inventory"]["entry_count"] == 10
+    assert result["advanced"]["code_index"]["indexed_strings"] > 100
+    assert result["advanced"]["adapters"][0]["status"] == "completed"
+    assert all(
+        finding["review_status"] == "Needs Expert Review"
+        for finding in result["advanced"]["findings"]
+    )
     assert (output / "manifest.xml").is_file()
+    assert (output / "advanced-result.json").is_file()
+    assert (output / "advanced-source-index.json").is_file()
     assert json.loads((output / "result.json").read_text())["identity"][
         "package_name"
     ] == "tests.androguard"
@@ -150,15 +160,72 @@ def test_manager_persists_partial_result_and_traceable_artifacts(
 
     assert sample_status == "partial"
     assert {item["artifact_type"] for item in artifacts} >= {
+        "advanced_normalized_result",
+        "advanced_source_index",
         "decoded_manifest",
         "normalized_result",
         "worker_log",
     }
     assert all(Path(item["evidence_path"]).is_file() for item in artifacts)
     assert {item["claim_label"] for item in evidence} <= {
+        "Analysis coverage",
+        "Analysis limitation",
         "Found in APK",
+        "Found in code",
         "Requested by APK",
+        "Suspected capability",
+        "Suspected protection",
     }
+    assert {item["category"] for item in evidence} >= {
+        "advanced_inventory",
+        "code_finding",
+        "integrity",
+        "tool_coverage",
+    }
+
+
+def test_advanced_indicators_are_deduplicated_and_secrets_are_redacted() -> None:
+    access_key = "AKIA1234567890ABCDEF"
+    strings = [
+        {
+            "value": "https://command.example.com:8443/check",
+            "source": "classes.dex",
+        },
+        {
+            "value": "https://command.example.com:8443/check",
+            "source": "assets/config.json",
+        },
+        {"value": access_key, "source": "assets/config.json"},
+    ]
+
+    indicators = extract_indicators(strings)
+    url = next(item for item in indicators if item["type"] == "URL")
+    secret = next(item for item in indicators if item["type"] == "Secret")
+
+    assert url["occurrences"] == 2
+    assert url["sources"] == ["classes.dex", "assets/config.json"]
+    assert secret["value"] != access_key
+    assert secret["fingerprint"] == (
+        "743554670c6065b3f7f13ac4f07e392f977b3556ceb74574"
+        "11633c454bcbece8"
+    )
+    assert secret["review_status"] == "Needs Expert Review"
+
+
+def test_advanced_code_matches_are_not_presented_as_runtime_facts() -> None:
+    findings = match_code_rules(
+        [
+            {
+                "value": "Ldalvik/system/DexClassLoader;",
+                "source": "classes.dex",
+            }
+        ],
+        [],
+    )
+
+    assert findings[0]["id"] == "dynamic_code_loading"
+    assert findings[0]["claim_label"] == "Suspected capability"
+    assert findings[0]["review_status"] == "Needs Expert Review"
 
 
 def test_running_job_can_be_cancelled_and_retried(tmp_path: Path) -> None:

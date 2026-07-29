@@ -23,7 +23,7 @@ Do not execute an APK on the Windows host. Runtime execution belongs only in the
 | 02 | Case dashboard | 01 | Complete |
 | 03 | Case creation and APK intake | 01-02 | Complete |
 | 04 | Core static analysis | 03 | Complete |
-| 05 | Advanced static analysis | 04 | Planned |
+| 05 | Advanced static analysis | 04 | Complete |
 | 06 | Findings and risk review | 04-05 | Planned |
 | 07 | Indicators and attribution leads | 04-06 | Planned |
 | 08 | Reports and evidence export | 03-07 | Planned |

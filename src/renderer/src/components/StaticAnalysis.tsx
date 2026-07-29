@@ -1,18 +1,29 @@
 import {
   AlertTriangle,
   Ban,
+  Binary,
+  Boxes,
+  Braces,
   CheckCircle2,
   ChevronRight,
+  CircleHelp,
+  Code2,
+  Database,
   FileArchive,
+  FileCode2,
   KeyRound,
+  Library,
   LoaderCircle,
+  LockKeyhole,
   Play,
   RefreshCw,
   RotateCcw,
+  ScanSearch,
   ShieldAlert,
   ShieldCheck,
   Smartphone,
   Square,
+  Wrench,
   Workflow
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -24,6 +35,9 @@ import {
   startStaticAnalysis
 } from "../api";
 import type {
+  AdvancedAdapter,
+  AdvancedCodeFinding,
+  AdvancedIndicator,
   StaticCertificate,
   StaticComponent,
   StaticJob,
@@ -33,7 +47,14 @@ import type {
 } from "../types";
 import { CaseStatusLabel } from "./CaseStatus";
 
-type ResultTab = "overview" | "permissions" | "components" | "signature";
+type ResultTab =
+  | "overview"
+  | "permissions"
+  | "components"
+  | "code"
+  | "leads"
+  | "libraries"
+  | "signature";
 
 interface StaticAnalysisProps {
   apiBaseUrl: string | null;
@@ -75,7 +96,7 @@ function booleanValue(value: boolean | null): string {
 function ClaimBadge({
   label
 }: {
-  label: "Found in APK" | "Requested by APK";
+  label: "Found in APK" | "Found in code" | "Requested by APK";
 }) {
   return <span className="claim-badge">{label}</span>;
 }
@@ -376,6 +397,357 @@ function SignaturePanel({ result }: { result: StaticResult }) {
   );
 }
 
+function ReviewBadge() {
+  return <span className="review-badge">Needs Expert Review</span>;
+}
+
+function CodeAndFilesPanel({ result }: { result: StaticResult }) {
+  const advanced = result.advanced;
+  const code = advanced.code_index;
+  return (
+    <div className="static-panel advanced-panel">
+      <section className="advanced-summary-grid" aria-label="Advanced code index">
+        <div>
+          <FileArchive aria-hidden="true" />
+          <span>Archive entries</span>
+          <strong>{advanced.inventory.entry_count.toLocaleString()}</strong>
+        </div>
+        <div>
+          <Braces aria-hidden="true" />
+          <span>Indexed strings</span>
+          <strong>{code.indexed_strings.toLocaleString()}</strong>
+        </div>
+        <div>
+          <Code2 aria-hidden="true" />
+          <span>Method references</span>
+          <strong>{code.method_references.toLocaleString()}</strong>
+        </div>
+        <div>
+          <Binary aria-hidden="true" />
+          <span>Classes</span>
+          <strong>{code.class_names.toLocaleString()}</strong>
+        </div>
+      </section>
+
+      <section className="static-result-section">
+        <div className="static-section-title">
+          <div>
+            <h3>Embedded content</h3>
+            <span>Files recorded without launching or executing them</span>
+          </div>
+          <ClaimBadge label="Found in APK" />
+        </div>
+        <div className="file-category-list">
+          {advanced.inventory.categories.map((category) => (
+            <div key={category.name}>
+              <span>{category.name}</span>
+              <strong>{category.count}</strong>
+            </div>
+          ))}
+        </div>
+        {advanced.inventory.notable_files.length ? (
+          <div className="advanced-table-wrap">
+            <table className="advanced-table">
+              <thead>
+                <tr>
+                  <th>File</th>
+                  <th>Type</th>
+                  <th>Size</th>
+                  <th>Review flag</th>
+                </tr>
+              </thead>
+              <tbody>
+                {advanced.inventory.notable_files.map((file) => (
+                  <tr key={`${file.path}-${file.compressed_size}`}>
+                    <td><code title={file.path}>{file.path}</code></td>
+                    <td>{file.category}</td>
+                    <td>{formatBytes(file.size)}</td>
+                    <td>{file.flags.join(", ") || "None"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="static-true-empty">
+            <FileCode2 aria-hidden="true" />
+            <span>No notable embedded files were identified.</span>
+          </div>
+        )}
+      </section>
+
+      <section className="static-result-section">
+        <div className="static-section-title">
+          <div>
+            <h3>Integrity and repackaging checks</h3>
+            <span>Archive-level observations and comparison limits</span>
+          </div>
+        </div>
+        <div className="integrity-check-list">
+          {advanced.integrity_checks.map((check) => (
+            <div key={check.id}>
+              {check.status === "not_found" ? (
+                <CheckCircle2 aria-hidden="true" />
+              ) : check.status === "found" ? (
+                <AlertTriangle aria-hidden="true" />
+              ) : (
+                <CircleHelp aria-hidden="true" />
+              )}
+              <div>
+                <strong>{check.title}</strong>
+                <span>{check.detail}</span>
+              </div>
+              <span className={`check-status ${check.status}`}>
+                {check.status === "not_found"
+                  ? "Not found"
+                  : check.status === "found"
+                    ? "Review"
+                    : "Not determined"}
+              </span>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function CodeFinding({ finding }: { finding: AdvancedCodeFinding }) {
+  return (
+    <article className="advanced-lead">
+      <div className="lead-icon">
+        <ScanSearch aria-hidden="true" />
+      </div>
+      <div>
+        <div className="lead-heading">
+          <strong>{finding.title}</strong>
+          <span className={`risk-label ${finding.severity}`}>
+            {finding.severity}
+          </span>
+        </div>
+        <p>{finding.summary}</p>
+        <div className="lead-evidence">
+          {finding.evidence.map((evidence, index) => (
+            <code key={`${evidence.source}-${index}`} title={evidence.value}>
+              {evidence.value}
+            </code>
+          ))}
+        </div>
+        <small>
+          Confidence: {finding.confidence}; source{" "}
+          {finding.sources.join(", ")}
+        </small>
+      </div>
+      <ReviewBadge />
+    </article>
+  );
+}
+
+function IndicatorRow({ indicator }: { indicator: AdvancedIndicator }) {
+  return (
+    <tr>
+      <td>{indicator.secret_kind || indicator.type}</td>
+      <td>
+        <code title={indicator.sensitive ? "Sensitive value redacted" : indicator.value}>
+          {indicator.value}
+        </code>
+        {indicator.sensitive && (
+          <span className="redacted-label">
+            <LockKeyhole aria-hidden="true" />
+            Redacted
+          </span>
+        )}
+      </td>
+      <td>{indicator.sources.join(", ")}</td>
+      <td>{indicator.occurrences}</td>
+      <td><ReviewBadge /></td>
+    </tr>
+  );
+}
+
+function ReviewLeadsPanel({ result }: { result: StaticResult }) {
+  const advanced = result.advanced;
+  return (
+    <div className="static-panel advanced-panel">
+      <div className="evidence-caveat strong">
+        Static clues show possible capability. They do not prove the app used
+        that capability on a phone.
+      </div>
+      <section className="static-result-section">
+        <div className="static-section-title">
+          <div>
+            <h3>Risky code clues</h3>
+            <span>Rule matches retained with source context</span>
+          </div>
+          <strong className="section-count">{advanced.findings.length}</strong>
+        </div>
+        {advanced.findings.length ? (
+          <div className="advanced-lead-list">
+            {advanced.findings.map((finding) => (
+              <CodeFinding finding={finding} key={finding.id} />
+            ))}
+          </div>
+        ) : (
+          <div className="static-true-empty">
+            <ShieldCheck aria-hidden="true" />
+            <span>No built-in risky code rules matched.</span>
+          </div>
+        )}
+      </section>
+      <section className="static-result-section">
+        <div className="static-section-title">
+          <div>
+            <h3>Extracted indicators</h3>
+            <span>Displayed as inert text; sensitive values are redacted</span>
+          </div>
+          <strong className="section-count">{advanced.indicators.length}</strong>
+        </div>
+        {advanced.indicators.length ? (
+          <div className="advanced-table-wrap">
+            <table className="advanced-table indicator-table">
+              <thead>
+                <tr>
+                  <th>Type</th>
+                  <th>Value</th>
+                  <th>Source</th>
+                  <th>Count</th>
+                  <th>Review</th>
+                </tr>
+              </thead>
+              <tbody>
+                {advanced.indicators.map((indicator) => (
+                  <IndicatorRow
+                    indicator={indicator}
+                    key={`${indicator.type}-${indicator.value}`}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="static-true-empty">
+            <Database aria-hidden="true" />
+            <span>No network, account, payment, wallet, or secret indicators were extracted.</span>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function AdapterStatus({ adapter }: { adapter: AdvancedAdapter }) {
+  return (
+    <div className="adapter-row">
+      <Wrench aria-hidden="true" />
+      <div>
+        <strong>{adapter.name}</strong>
+        <span>{adapter.detail}</span>
+      </div>
+      <div>
+        <span className={`adapter-status ${adapter.status}`}>
+          {adapter.status.replace("_", " ")}
+        </span>
+        {(adapter.adapter_version || adapter.engine_version) && (
+          <code>
+            {adapter.adapter_version && `adapter ${adapter.adapter_version}`}
+            {adapter.adapter_version && adapter.engine_version && " / "}
+            {adapter.engine_version && `engine ${adapter.engine_version}`}
+          </code>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function LibrariesPanel({ result }: { result: StaticResult }) {
+  const advanced = result.advanced;
+  return (
+    <div className="static-panel advanced-panel">
+      <section className="static-result-section">
+        <div className="static-section-title">
+          <div>
+            <h3>Third-party libraries and SDKs</h3>
+            <span>Package-signature matches separated from app-owned code</span>
+          </div>
+          <ClaimBadge label="Found in code" />
+        </div>
+        <div className="ownership-strip">
+          <div>
+            <span>App-owned classes</span>
+            <strong>{advanced.code_index.app_owned_classes}</strong>
+          </div>
+          <div>
+            <span>Other classes</span>
+            <strong>{advanced.code_index.other_classes}</strong>
+          </div>
+        </div>
+        {advanced.sdks.length ? (
+          <div className="sdk-list">
+            {advanced.sdks.map((sdk) => (
+              <div key={sdk.id}>
+                <Library aria-hidden="true" />
+                <div>
+                  <strong>{sdk.name}</strong>
+                  <span>{sdk.category}; {sdk.class_count} matching classes</span>
+                  <code>{sdk.package_prefix}</code>
+                </div>
+                <ReviewBadge />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="static-true-empty">
+            <Boxes aria-hidden="true" />
+            <span>No configured SDK signatures matched.</span>
+          </div>
+        )}
+      </section>
+
+      <section className="static-result-section">
+        <div className="static-section-title">
+          <div>
+            <h3>Packing and obfuscation clues</h3>
+            <span>Heuristics that can reduce static-analysis coverage</span>
+          </div>
+        </div>
+        {advanced.protections.length ? (
+          <div className="protection-list">
+            {advanced.protections.map((protection) => (
+              <div key={protection.id}>
+                <ShieldAlert aria-hidden="true" />
+                <div>
+                  <strong>{protection.title}</strong>
+                  <span>{protection.detail}</span>
+                </div>
+                <ReviewBadge />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="static-true-empty">
+            <ShieldCheck aria-hidden="true" />
+            <span>No built-in packing or obfuscation heuristic matched.</span>
+          </div>
+        )}
+      </section>
+
+      <section className="static-result-section">
+        <div className="static-section-title">
+          <div>
+            <h3>Analysis tool coverage</h3>
+            <span>Optional tools never block the built-in local examination</span>
+          </div>
+        </div>
+        <div className="adapter-list">
+          {advanced.adapters.map((adapter) => (
+            <AdapterStatus adapter={adapter} key={adapter.id} />
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
 function ResultView({
   job,
   activeTab,
@@ -400,6 +772,21 @@ function ResultView({
       id: "components",
       label: "App setup",
       count: result.components.length
+    },
+    {
+      id: "code",
+      label: "Code & files",
+      count: result.advanced.inventory.entry_count
+    },
+    {
+      id: "leads",
+      label: "Review leads",
+      count: result.advanced.findings.length + result.advanced.indicators.length
+    },
+    {
+      id: "libraries",
+      label: "Libraries & tools",
+      count: result.advanced.sdks.length + result.advanced.protections.length
     },
     {
       id: "signature",
@@ -431,6 +818,9 @@ function ResultView({
       {activeTab === "components" && (
         <ComponentsPanel components={result.components} />
       )}
+      {activeTab === "code" && <CodeAndFilesPanel result={result} />}
+      {activeTab === "leads" && <ReviewLeadsPanel result={result} />}
+      {activeTab === "libraries" && <LibrariesPanel result={result} />}
       {activeTab === "signature" && <SignaturePanel result={result} />}
     </>
   );
@@ -591,7 +981,7 @@ export function StaticAnalysis({
     return (
       <section className="static-empty">
         <FileArchive aria-hidden="true" />
-        <p className="eyebrow">Core static analysis</p>
+        <p className="eyebrow">Static analysis</p>
         <h1>No APK evidence available</h1>
         <p>Create a case and preserve an APK before starting static analysis.</p>
         <button className="primary-button" type="button" onClick={onCreateCase}>
@@ -607,8 +997,11 @@ export function StaticAnalysis({
       <header className="page-header static-header">
         <div>
           <p className="eyebrow">Evidence examination</p>
-          <h1>Core static analysis</h1>
-          <p>Identity, requested access, app setup, and developer signature.</p>
+          <h1>Static analysis</h1>
+          <p>
+            Identity, requested access, code clues, embedded indicators, and
+            developer signature.
+          </p>
         </div>
         <div className="workspace-header-actions">
           <button
