@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { recordAuditEvent } from "./api";
 import { AppErrorBoundary } from "./components/AppErrorBoundary";
 import { CaseDashboard } from "./components/CaseDashboard";
@@ -19,6 +19,7 @@ import {
   dynamicSampleIdFromPath,
   findingSampleIdFromPath,
   findFeature,
+  graphCaseIdFromPath,
   guidedSampleIdFromPath,
   indicatorSampleIdFromPath,
   reportCaseIdFromPath,
@@ -26,6 +27,12 @@ import {
 } from "./featureRegistry";
 import { useHashRoute } from "./hooks/useHashRoute";
 import { useSystemStatus } from "./hooks/useSystemStatus";
+
+const EvidenceGraphWorkspace = lazy(() =>
+  import("./components/EvidenceGraphWorkspace").then((module) => ({
+    default: module.EvidenceGraphWorkspace
+  }))
+);
 
 function Workspace() {
   const [currentPath, navigate] = useHashRoute();
@@ -38,6 +45,7 @@ function Workspace() {
   const reportCaseId = reportCaseIdFromPath(currentPath);
   const dynamicSampleId = dynamicSampleIdFromPath(currentPath);
   const guidedSampleId = guidedSampleIdFromPath(currentPath);
+  const graphCaseId = graphCaseIdFromPath(currentPath);
 
   useEffect(() => {
     document.querySelector<HTMLElement>(".content")?.scrollTo(0, 0);
@@ -95,6 +103,9 @@ function Workspace() {
         }
         onOpenGuided={(sampleId) =>
           navigate(`/guided-run/${encodeURIComponent(sampleId)}`)
+        }
+        onOpenGraph={(caseId) =>
+          navigate(`/evidence-graph/${encodeURIComponent(caseId)}`)
         }
       />
     );
@@ -220,6 +231,30 @@ function Workspace() {
           navigate(`/guided-run/${encodeURIComponent(sampleId)}`)
         }
       />
+    );
+  } else if (feature?.id === "evidence-graph") {
+    content = (
+      <Suspense
+        fallback={
+          <div className="workspace-loading" aria-live="polite">
+            <span>Loading evidence graph...</span>
+          </div>
+        }
+      >
+        <EvidenceGraphWorkspace
+          apiBaseUrl={system.backend.apiBaseUrl}
+          serviceError={system.error}
+          initialCaseId={graphCaseId}
+          onNavigate={navigate}
+          onSelectCase={(selectedCaseId) =>
+            navigate(
+              selectedCaseId
+                ? `/evidence-graph/${encodeURIComponent(selectedCaseId)}`
+                : "/evidence-graph"
+            )
+          }
+        />
+      </Suspense>
     );
   } else if (feature && !feature.available) {
     content = (

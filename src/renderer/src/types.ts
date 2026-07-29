@@ -983,6 +983,111 @@ export interface GuidedActionInput {
   note?: string;
 }
 
+export type GraphNodeType =
+  | "case"
+  | "sample"
+  | "hash"
+  | "package"
+  | "certificate"
+  | "indicator"
+  | "finding"
+  | "evidence";
+
+export type GraphSourceFamily =
+  | "case"
+  | "static"
+  | "dynamic"
+  | "guided";
+
+export type GraphReviewDisposition =
+  | "unreviewed"
+  | "confirmed"
+  | "not_relevant"
+  | "needs_expert"
+  | "referred";
+
+export interface GraphNodeRecord {
+  id: string;
+  node_type: GraphNodeType;
+  label: string;
+  secondary_label: string | null;
+  redacted: boolean;
+  metadata: Record<string, unknown>;
+  first_observed_at: string;
+  last_observed_at: string;
+}
+
+export interface GraphRelationshipSource {
+  id: string;
+  source_kind: string;
+  source_family: GraphSourceFamily;
+  source_record_id: string;
+  evidence_label: string;
+  artifact_id: string | null;
+  local_path: string | null;
+  occurred_at: string;
+  detail: Record<string, unknown>;
+}
+
+export interface GraphRelationshipReview {
+  case_id: string;
+  case_number: string;
+  disposition: GraphReviewDisposition;
+  note: string | null;
+  reviewed_by: string;
+  reviewed_at: string;
+  updated_at: string;
+}
+
+export interface GraphRelationship {
+  id: string;
+  source_node_id: string;
+  target_node_id: string;
+  relationship_type: string;
+  relationship_class: "observed" | "inferred";
+  confidence: "low" | "medium" | "high";
+  basis: string;
+  suppressed: boolean;
+  suppression_reason: string | null;
+  first_observed_at: string;
+  last_observed_at: string;
+  sources: GraphRelationshipSource[];
+  reviews: GraphRelationshipReview[];
+}
+
+export interface GraphCase {
+  id: string;
+  case_number: string;
+  title: string;
+  case_status: CaseStatus;
+}
+
+export interface GraphWorkspace {
+  generated_at: string;
+  nodes: GraphNodeRecord[];
+  relationships: GraphRelationship[];
+  cases: GraphCase[];
+  summary: {
+    node_count: number;
+    relationship_count: number;
+    observed_count: number;
+    inferred_count: number;
+    suppressed_count: number;
+    redacted_node_count: number;
+  };
+  guardrail: string;
+}
+
+export interface GraphFilters {
+  caseId: string;
+  source: "all" | GraphSourceFamily;
+  confidence: "all" | "low" | "medium" | "high";
+  observedFrom: string;
+  observedTo: string;
+  includeArchived: boolean;
+  includeSuppressed: boolean;
+}
+
 export interface ElectronBridge {
   getBackendState: () => Promise<BackendState>;
   restartBackend: () => Promise<BackendState>;

@@ -1050,6 +1050,145 @@ def _migration_011(connection: sqlite3.Connection) -> None:
     )
 
 
+def _migration_012(connection: sqlite3.Connection) -> None:
+    connection.execute(
+        """
+        CREATE TABLE graph_nodes (
+            id TEXT PRIMARY KEY,
+            node_type TEXT NOT NULL
+                CHECK (
+                    node_type IN (
+                        'case', 'sample', 'hash', 'package', 'certificate',
+                        'indicator', 'finding', 'evidence'
+                    )
+                ),
+            label TEXT NOT NULL,
+            secondary_label TEXT,
+            redacted INTEGER NOT NULL DEFAULT 0
+                CHECK (redacted IN (0, 1)),
+            metadata_json TEXT NOT NULL,
+            first_observed_at TEXT NOT NULL,
+            last_observed_at TEXT NOT NULL,
+            is_current INTEGER NOT NULL DEFAULT 1
+                CHECK (is_current IN (0, 1)),
+            generated_at TEXT NOT NULL
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE TABLE graph_relationships (
+            id TEXT PRIMARY KEY,
+            source_node_id TEXT NOT NULL,
+            target_node_id TEXT NOT NULL,
+            relationship_type TEXT NOT NULL,
+            relationship_class TEXT NOT NULL
+                CHECK (relationship_class IN ('observed', 'inferred')),
+            confidence TEXT NOT NULL
+                CHECK (confidence IN ('low', 'medium', 'high')),
+            basis TEXT NOT NULL,
+            suppressed INTEGER NOT NULL DEFAULT 0
+                CHECK (suppressed IN (0, 1)),
+            suppression_reason TEXT,
+            first_observed_at TEXT NOT NULL,
+            last_observed_at TEXT NOT NULL,
+            is_current INTEGER NOT NULL DEFAULT 1
+                CHECK (is_current IN (0, 1)),
+            generated_at TEXT NOT NULL,
+            FOREIGN KEY (source_node_id)
+                REFERENCES graph_nodes (id) ON DELETE RESTRICT,
+            FOREIGN KEY (target_node_id)
+                REFERENCES graph_nodes (id) ON DELETE RESTRICT
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE TABLE graph_relationship_sources (
+            id TEXT PRIMARY KEY,
+            relationship_id TEXT NOT NULL,
+            source_kind TEXT NOT NULL
+                CHECK (
+                    source_kind IN (
+                        'case_record', 'sample_record', 'static_evidence',
+                        'static_artifact', 'finding_rule', 'dynamic_event',
+                        'dynamic_artifact', 'guided_event', 'guided_artifact'
+                    )
+                ),
+            source_record_id TEXT NOT NULL,
+            evidence_label TEXT NOT NULL,
+            artifact_id TEXT,
+            local_path TEXT,
+            occurred_at TEXT NOT NULL,
+            detail_json TEXT NOT NULL,
+            is_current INTEGER NOT NULL DEFAULT 1
+                CHECK (is_current IN (0, 1)),
+            FOREIGN KEY (relationship_id)
+                REFERENCES graph_relationships (id) ON DELETE RESTRICT,
+            UNIQUE (relationship_id, source_kind, source_record_id)
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE TABLE graph_relationship_reviews (
+            id TEXT PRIMARY KEY,
+            relationship_id TEXT NOT NULL,
+            case_id TEXT NOT NULL,
+            disposition TEXT NOT NULL
+                CHECK (
+                    disposition IN (
+                        'unreviewed', 'confirmed', 'not_relevant',
+                        'needs_expert', 'referred'
+                    )
+                ),
+            note TEXT,
+            reviewed_by TEXT NOT NULL,
+            reviewed_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            FOREIGN KEY (relationship_id)
+                REFERENCES graph_relationships (id) ON DELETE RESTRICT,
+            FOREIGN KEY (case_id) REFERENCES cases (id) ON DELETE RESTRICT,
+            UNIQUE (relationship_id, case_id)
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE INDEX idx_graph_nodes_current
+        ON graph_nodes (is_current, node_type, last_observed_at)
+        """
+    )
+    connection.execute(
+        """
+        CREATE INDEX idx_graph_relationships_current
+        ON graph_relationships (
+            is_current, relationship_class, confidence, last_observed_at
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE INDEX idx_graph_relationships_source
+        ON graph_relationships (source_node_id, target_node_id)
+        """
+    )
+    connection.execute(
+        """
+        CREATE INDEX idx_graph_sources_relationship
+        ON graph_relationship_sources (
+            relationship_id, is_current, source_kind
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE INDEX idx_graph_reviews_case
+        ON graph_relationship_reviews (case_id, updated_at DESC)
+        """
+    )
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     (1, "create_audit_log", _migration_001),
     (2, "create_cases_and_samples", _migration_002),
@@ -1062,6 +1201,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     (9, "add_dynamic_sandbox_readiness", _migration_009),
     (10, "add_automated_dynamic_runs", _migration_010),
     (11, "add_guided_dynamic_sessions", _migration_011),
+    (12, "add_evidence_graph_relationships", _migration_012),
 )
 
 

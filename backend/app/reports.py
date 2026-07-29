@@ -31,10 +31,11 @@ from reportlab.platypus import (
 from .config import Settings
 from .db import connect
 from .findings import list_finding_samples
+from .graph import list_graph
 from .indicators import list_indicators
 from .sandbox import sandbox_environment_snapshot
 
-SNAPSHOT_SCHEMA_VERSION = "1.0.0"
+SNAPSHOT_SCHEMA_VERSION = "1.1.0"
 REPORT_FILE_TYPES = {
     "officer_report.pdf": ("officer_pdf", "application/pdf"),
     "technical_report.html": ("technical_html", "text/html; charset=utf-8"),
@@ -459,6 +460,10 @@ def _build_source_snapshot(
         if item["case_id"] == case_id and item["sample_id"] in sample_ids
     }
     indicator_workspace = list_indicators(settings.database_path)
+    graph_workspace = list_graph(
+        settings.database_path,
+        case_id=case_id,
+    )
     with connect(settings.database_path) as connection:
         case = _case_row(connection, case_id)
         samples = _selected_samples(connection, case_id, sample_ids)
@@ -706,6 +711,67 @@ def _build_source_snapshot(
             }
         )
 
+    graph_nodes = {
+        node["id"]: node for node in graph_workspace["nodes"]
+    }
+    selected_sample_node_ids = {
+        f"sample:{sample_id}" for sample_id in sample_ids
+    }
+    correlations = []
+    for relationship in graph_workspace["relationships"]:
+        if not (
+            relationship["relationship_type"] == "same_apk_hash"
+            or relationship["relationship_type"].startswith("shared_")
+        ):
+            continue
+        if not {
+            relationship["source_node_id"],
+            relationship["target_node_id"],
+        } & selected_sample_node_ids:
+            continue
+        source_node = graph_nodes[relationship["source_node_id"]]
+        target_node = graph_nodes[relationship["target_node_id"]]
+        correlations.append(
+            {
+                "id": relationship["id"],
+                "relationship_type": relationship["relationship_type"],
+                "relationship_class": relationship["relationship_class"],
+                "confidence": relationship["confidence"],
+                "basis": relationship["basis"],
+                "source": {
+                    "id": source_node["id"],
+                    "node_type": source_node["node_type"],
+                    "label": source_node["label"],
+                    "redacted": source_node["redacted"],
+                },
+                "target": {
+                    "id": target_node["id"],
+                    "node_type": target_node["node_type"],
+                    "label": target_node["label"],
+                    "redacted": target_node["redacted"],
+                },
+                "source_records": [
+                    {
+                        "source_kind": item["source_kind"],
+                        "source_record_id": item["source_record_id"],
+                        "evidence_label": item["evidence_label"],
+                        "occurred_at": item["occurred_at"],
+                    }
+                    for item in relationship["sources"]
+                ],
+                "reviews": [
+                    review
+                    for review in relationship["reviews"]
+                    if review["case_id"] == case_id
+                ],
+            }
+        )
+    if graph_workspace["summary"]["suppressed_count"]:
+        limitations.append(
+            "Common, invalid, private, placeholder, or third-party "
+            "infrastructure correlations were suppressed from the report graph."
+        )
+
     snapshot = {
         "schema_version": SNAPSHOT_SCHEMA_VERSION,
         "case": {
@@ -731,6 +797,12 @@ def _build_source_snapshot(
         "samples": report_samples,
         "findings": findings,
         "indicators": indicators,
+        "correlations": {
+            "guardrail": graph_workspace["guardrail"],
+            "relationship_count": len(correlations),
+            "suppressed_count": graph_workspace["summary"]["suppressed_count"],
+            "relationships": correlations,
+        },
         "limitations": sorted(set(limitations)),
         "recommended_next_steps": sorted(next_steps),
         "chain_of_custody": custody,
@@ -1078,6 +1150,69 @@ def _render_pdf(
             )
         )
 
+    story.append(Paragraph("Evidence correlations", styles["heading"]))
+    correlation_rows = [
+        [
+            _paragraph("Relationship", styles["small"]),
+            _paragraph("Source", styles["small"]),
+            _paragraph("Target", styles["small"]),
+            _paragraph("Confidence", styles["small"]),
+        ]
+    ]
+    for relationship in snapshot["correlations"]["relationships"]:
+        correlation_rows.append(
+            [
+                _paragraph(
+                    relationship["relationship_type"].replace("_", " "),
+                    styles["small"],
+                ),
+                _paragraph(relationship["source"]["label"], styles["small"]),
+                _paragraph(relationship["target"]["label"], styles["small"]),
+                _paragraph(relationship["confidence"], styles["small"]),
+            ]
+        )
+    if len(correlation_rows) > 1:
+        correlation_table = Table(
+            correlation_rows,
+            colWidths=[46 * mm, 48 * mm, 48 * mm, 20 * mm],
+            repeatRows=1,
+        )
+        correlation_table.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#155b7b")),
+                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                    (
+                        "GRID",
+                        (0, 0),
+                        (-1, -1),
+                        0.35,
+                        colors.HexColor("#d7e1e4"),
+                    ),
+                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 4),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+                    ("TOPPADDING", (0, 0), (-1, -1), 4),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                ]
+            )
+        )
+        story.append(correlation_table)
+        story.append(
+            _paragraph(
+                snapshot["correlations"]["guardrail"],
+                styles["small"],
+            )
+        )
+    else:
+        story.append(
+            _paragraph(
+                "No cross-sample correlations were available for the "
+                "selected scope.",
+                styles["normal"],
+            )
+        )
+
     story.append(Paragraph("Observed sandbox behavior", styles["heading"]))
     runtime_rows = [
         [
@@ -1360,6 +1495,19 @@ def _render_html(
         """
         for item in snapshot["indicators"]
     )
+    correlation_rows = "".join(
+        f"""
+        <tr>
+          <td>{_html_value(item["relationship_type"])}</td>
+          <td>{_html_value(item["source"]["label"])}</td>
+          <td>{_html_value(item["target"]["label"])}</td>
+          <td>{_html_value(item["confidence"])}</td>
+          <td>{_html_value(item["basis"])}</td>
+          <td>{_html_value(len(item["source_records"]))}</td>
+        </tr>
+        """
+        for item in snapshot["correlations"]["relationships"]
+    )
     runtime_rows = "".join(
         f"""
         <tr>
@@ -1489,6 +1637,12 @@ def _render_html(
     <h2>Indicators and attribution leads</h2>
     <table><thead><tr><th>Type</th><th>Value</th><th>Category</th><th>Context</th><th>Identity records</th></tr></thead>
     <tbody>{indicator_rows or '<tr><td colspan="5">No indicators available.</td></tr>'}</tbody></table>
+  </section>
+  <section>
+    <h2>Evidence correlations</h2>
+    <p class="guardrail">{_html_value(snapshot["correlations"]["guardrail"])}</p>
+    <table><thead><tr><th>Relationship</th><th>Source</th><th>Target</th><th>Confidence</th><th>Basis</th><th>Sources</th></tr></thead>
+    <tbody>{correlation_rows or '<tr><td colspan="6">No cross-sample correlations available.</td></tr>'}</tbody></table>
   </section>
   <section>
     <h2>Observed sandbox behavior</h2>

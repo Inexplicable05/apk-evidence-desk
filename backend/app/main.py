@@ -5,6 +5,7 @@ import shutil
 import sqlite3
 import uuid
 from contextlib import asynccontextmanager
+from datetime import datetime
 from importlib.metadata import PackageNotFoundError, version
 from typing import Literal
 
@@ -49,6 +50,12 @@ from .guided import (
     guided_frame,
     list_guided_workspace,
 )
+from .graph import (
+    GraphRelationshipNotFoundError,
+    GraphReviewError,
+    list_graph,
+    review_relationship,
+)
 from .findings import (
     FindingNotFoundError,
     FindingRecalculationError,
@@ -86,6 +93,9 @@ from .schemas import (
     GuidedSessionCreate,
     GuidedSessionResponse,
     GuidedWorkspaceResponse,
+    GraphRelationshipReviewRequest,
+    GraphRelationshipReviewResponse,
+    GraphWorkspaceResponse,
     IndicatorReviewRequest,
     IndicatorReviewResponse,
     IndicatorWorkspaceResponse,
@@ -596,6 +606,62 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except GuidedArtifactIntegrityError as error:
             raise HTTPException(status_code=409, detail=str(error)) from error
         return FileResponse(path, media_type=mime_type, filename=filename)
+
+    @application.get(
+        "/api/v1/evidence-graph",
+        response_model=GraphWorkspaceResponse,
+    )
+    def evidence_graph(
+        case_id: str | None = Query(default=None),
+        source: Literal[
+            "all", "case", "static", "dynamic", "guided"
+        ] = Query(default="all"),
+        confidence: Literal[
+            "all", "low", "medium", "high"
+        ] = Query(default="all"),
+        observed_from: datetime | None = Query(default=None),
+        observed_to: datetime | None = Query(default=None),
+        include_archived: bool = Query(default=False),
+        include_suppressed: bool = Query(default=False),
+    ) -> GraphWorkspaceResponse:
+        return GraphWorkspaceResponse(
+            **list_graph(
+                current_settings.database_path,
+                case_id=case_id,
+                source=source,
+                confidence=confidence,
+                observed_from=observed_from,
+                observed_to=observed_to,
+                include_archived=include_archived,
+                include_suppressed=include_suppressed,
+            )
+        )
+
+    @application.put(
+        "/api/v1/evidence-graph/relationships/{relationship_id}/review",
+        response_model=GraphRelationshipReviewResponse,
+    )
+    def review_graph_relationship(
+        relationship_id: str,
+        payload: GraphRelationshipReviewRequest,
+    ) -> GraphRelationshipReviewResponse:
+        try:
+            return GraphRelationshipReviewResponse(
+                **review_relationship(
+                    current_settings.database_path,
+                    relationship_id,
+                    payload.case_id,
+                    payload.disposition,
+                    payload.note,
+                )
+            )
+        except GraphRelationshipNotFoundError as error:
+            raise HTTPException(
+                status_code=404,
+                detail="The evidence relationship was not found.",
+            ) from error
+        except GraphReviewError as error:
+            raise HTTPException(status_code=409, detail=str(error)) from error
 
     @application.get("/api/v1/cases", response_model=CaseListResponse)
     def case_list(
