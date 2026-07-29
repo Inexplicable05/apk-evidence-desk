@@ -55,7 +55,7 @@ FEATURES = (
         "route": "/reports",
         "phase": 8,
         "phase_name": "Reports and Evidence Export",
-        "available": False,
+        "available": True,
     },
     {
         "id": "sandbox",

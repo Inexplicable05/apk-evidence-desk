@@ -814,7 +814,16 @@ class StaticAnalysisManager:
                 ),
             )
             connection.execute(
-                "UPDATE samples SET static_status = ? WHERE id = ?",
+                """
+                UPDATE samples
+                SET
+                    static_status = ?,
+                    report_status = CASE
+                        WHEN report_status = 'available' THEN 'outdated'
+                        ELSE report_status
+                    END
+                WHERE id = ?
+                """,
                 (status, sample["id"]),
             )
             connection.execute(
@@ -870,6 +879,15 @@ class StaticAnalysisManager:
                 "UPDATE samples SET static_status = ? WHERE id = ?",
                 (sample_status, row["sample_id"]),
             )
+            if status == "failed":
+                connection.execute(
+                    """
+                    UPDATE samples
+                    SET report_status = 'outdated'
+                    WHERE id = ? AND report_status = 'available'
+                    """,
+                    (row["sample_id"],),
+                )
             connection.execute(
                 """
                 INSERT INTO audit_log (occurred_at, action, detail)

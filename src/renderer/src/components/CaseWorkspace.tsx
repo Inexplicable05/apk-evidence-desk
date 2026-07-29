@@ -4,6 +4,7 @@ import {
   Archive,
   ArrowLeft,
   FolderOpen,
+  FileText,
   ListChecks,
   RadioTower,
   RefreshCw,
@@ -22,6 +23,7 @@ interface CaseWorkspaceProps {
   onAnalyzeSample: (sampleId: string) => void;
   onReviewFindings: (sampleId: string) => void;
   onReviewIndicators: (sampleId: string) => void;
+  onOpenReports: (caseId: string) => void;
 }
 
 const DATE_FORMAT = new Intl.DateTimeFormat(undefined, {
@@ -36,7 +38,8 @@ export function CaseWorkspace({
   onBack,
   onAnalyzeSample,
   onReviewFindings,
-  onReviewIndicators
+  onReviewIndicators,
+  onOpenReports
 }: CaseWorkspaceProps) {
   const detail = useCaseDetail(apiBaseUrl, caseId);
   const [busy, setBusy] = useState(false);
@@ -256,6 +259,15 @@ export function CaseWorkspace({
                           onClick={() => onReviewIndicators(sample.id)}
                         >
                           <RadioTower aria-hidden="true" />
+                        </button>
+                        <button
+                          className="table-icon-button"
+                          type="button"
+                          aria-label={`Open reports for ${caseItem.case_number}`}
+                          title="Open reports"
+                          onClick={() => onOpenReports(caseItem.id)}
+                        >
+                          <FileText aria-hidden="true" />
                         </button>
                       </div>
                     </td>

@@ -294,5 +294,13 @@ def set_case_archived(
         )
         if cursor.rowcount == 0:
             raise CaseNotFoundError(case_id)
+        connection.execute(
+            """
+            UPDATE samples
+            SET report_status = 'outdated'
+            WHERE case_id = ? AND report_status = 'available'
+            """,
+            (case_id,),
+        )
 
     return get_case(database_path, case_id)

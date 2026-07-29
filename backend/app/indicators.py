@@ -723,6 +723,14 @@ def review_indicator(
                 ),
             ),
         )
+        connection.execute(
+            """
+            UPDATE samples
+            SET report_status = 'outdated'
+            WHERE case_id = ? AND report_status = 'available'
+            """,
+            (case_id,),
+        )
     return {
         "case_id": case_id,
         "case_number": context["case_number"],

@@ -464,11 +464,140 @@ try {
   });
 
   await window.getByRole("button", { name: /^Reports/ }).click();
+  await window.getByRole("heading", { name: "Issued reports" }).waitFor();
+  const generateReportButton = window.getByRole("button", {
+    name: "Generate report"
+  });
+  await generateReportButton.waitFor();
+  await window.waitForFunction(() => {
+    const button = [...document.querySelectorAll("button")].find(
+      (candidate) => candidate.textContent?.trim() === "Generate report"
+    );
+    return Boolean(button && !button.disabled);
+  });
+  await generateReportButton.click();
   await window
-    .getByText("To be built in Phase 08: Reports and Evidence Export.")
+    .getByRole("heading", { name: "Version 1" })
+    .waitFor({ timeout: 30_000 });
+
+  await window.setViewportSize({ width: 1280, height: 820 });
+  await window.screenshot({
+    path: path.join(artifactDirectory, "phase-08-reports-overview.png")
+  });
+
+  const reportMetrics = await window.evaluate(() => ({
+    viewportWidth: document.documentElement.clientWidth,
+    documentWidth: document.documentElement.scrollWidth,
+    resultWidth: document.querySelector(".reports-results")?.clientWidth ?? 0,
+    resultScrollWidth:
+      document.querySelector(".reports-results")?.scrollWidth ?? 0,
+    snapshotHash: document.body.textContent?.includes("Snapshot SHA-256"),
+    packageHash: document.body.textContent?.includes(
+      "Evidence package SHA-256"
+    ),
+    immutableLanguage: document.body.textContent?.includes(
+      "Immutable issued version"
+    )
+  }));
+  if (
+    reportMetrics.documentWidth > reportMetrics.viewportWidth ||
+    reportMetrics.resultScrollWidth > reportMetrics.resultWidth ||
+    !reportMetrics.snapshotHash ||
+    !reportMetrics.packageHash ||
+    !reportMetrics.immutableLanguage
+  ) {
+    throw new Error(
+      `Report viewport or integrity-label failure: ${JSON.stringify(reportMetrics)}`
+    );
+  }
+
+  await window.setViewportSize({ width: 960, height: 640 });
+  await window
+    .getByRole("heading", { name: "Issued files" })
+    .scrollIntoViewIfNeeded();
+  await window.screenshot({
+    path: path.join(artifactDirectory, "phase-08-report-files.png")
+  });
+
+  const reportRun = await window.evaluate(async () => {
+    const backend = await window.apkAnalysis.getBackendState();
+    const casesResponse = await fetch(`${backend.apiBaseUrl}/api/v1/reports/cases`);
+    const body = await casesResponse.json();
+    const report = body.cases[0]?.reports[0];
+    if (
+      !casesResponse.ok ||
+      !report ||
+      report.status !== "completed" ||
+      report.availability !== "available" ||
+      report.files.length !== 7
+    ) {
+      throw new Error("The issued report set was not persisted correctly.");
+    }
+
+    const packageFile = report.files.find(
+      (file) => file.file_type === "evidence_package_zip"
+    );
+    const snapshotFile = report.files.find(
+      (file) => file.file_type === "snapshot_json"
+    );
+    const technicalFile = report.files.find(
+      (file) => file.file_type === "technical_html"
+    );
+    if (!packageFile || !snapshotFile || !technicalFile) {
+      throw new Error("The report set is missing a required artifact.");
+    }
+
+    const [packageResponse, snapshotResponse, technicalResponse] =
+      await Promise.all([
+        fetch(
+          `${backend.apiBaseUrl}/api/v1/reports/files/${packageFile.id}`
+        ),
+        fetch(
+          `${backend.apiBaseUrl}/api/v1/reports/files/${snapshotFile.id}`
+        ),
+        fetch(
+          `${backend.apiBaseUrl}/api/v1/reports/files/${technicalFile.id}`
+        )
+      ]);
+    const packageBytes = new Uint8Array(await packageResponse.arrayBuffer());
+    const snapshot = await snapshotResponse.json();
+    const technicalHtml = await technicalResponse.text();
+    const safetyContract = {
+      packageResponse: packageResponse.ok,
+      packageSignature:
+        packageBytes[0] === 0x50 && packageBytes[1] === 0x4b,
+      snapshotResponse: snapshotResponse.ok,
+      noFabricatedScreenshots: !Object.hasOwn(snapshot, "dynamic_screenshots"),
+      dynamicEvidenceAbsent:
+        snapshot.scope.dynamic_evidence_available === false,
+      staticEvidenceQualified:
+        snapshot.scope.static_evidence_label.includes("Possible"),
+      technicalResponse: technicalResponse.ok,
+      indicatorsNotHyperlinked: !technicalHtml.includes("<a "),
+      staticGuardrail: technicalHtml.includes(
+        "Static evidence describes possible capability"
+      )
+    };
+    if (Object.values(safetyContract).some((value) => !value)) {
+      throw new Error(
+        `A generated report artifact failed its safety contract: ${JSON.stringify(safetyContract)}`
+      );
+    }
+
+    return {
+      version: report.version,
+      fileCount: report.files.length,
+      packageSha256: packageFile.sha256,
+      snapshotSha256: snapshotFile.sha256
+    };
+  });
+
+  await window.getByRole("button", { name: /^Dynamic Sandbox/ }).click();
+  await window
+    .getByText("To be built in Phase 09: Dynamic Sandbox Readiness.")
     .waitFor();
   await window.screenshot({
-    path: path.join(artifactDirectory, "phase-07-future-feature-guard.png")
+    path: path.join(artifactDirectory, "phase-08-future-feature-guard.png")
   });
 
   const databasePath = path.join(
@@ -504,11 +633,14 @@ try {
           "artifacts/phase-06-finding-review.png",
           "artifacts/phase-07-indicators-overview.png",
           "artifacts/phase-07-indicator-review.png",
-          "artifacts/phase-07-future-feature-guard.png"
+          "artifacts/phase-08-reports-overview.png",
+          "artifacts/phase-08-report-files.png",
+          "artifacts/phase-08-future-feature-guard.png"
         ],
         staticStatus: staticRun.status,
         findings: findingRun,
-        indicators: indicatorRun
+        indicators: indicatorRun,
+        reports: reportRun
       },
       null,
       2

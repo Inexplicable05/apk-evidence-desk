@@ -13,7 +13,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 
 from .audit import record_event
 from .cases import (
@@ -66,9 +66,20 @@ from .schemas import (
     IntakeResultResponse,
     ReadinessItem,
     ReadinessResponse,
+    ReportGenerateRequest,
+    ReportVersionResponse,
+    ReportWorkspaceResponse,
     RiskSnapshotResponse,
     StaticJobResponse,
     StaticSampleListResponse,
+)
+from .reports import (
+    ReportGenerationError,
+    ReportIntegrityError,
+    ReportNotFoundError,
+    generate_report,
+    list_report_cases,
+    report_file,
 )
 from .static_analysis import (
     StaticAnalysisError,
@@ -445,6 +456,59 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ) from error
         except IndicatorReviewError as error:
             raise HTTPException(status_code=409, detail=str(error)) from error
+
+    @application.get(
+        "/api/v1/reports/cases",
+        response_model=ReportWorkspaceResponse,
+    )
+    def report_cases() -> ReportWorkspaceResponse:
+        return ReportWorkspaceResponse(
+            **list_report_cases(current_settings)
+        )
+
+    @application.post(
+        "/api/v1/reports/cases/{case_id}",
+        response_model=ReportVersionResponse,
+    )
+    def create_report(
+        case_id: str,
+        payload: ReportGenerateRequest,
+    ) -> ReportVersionResponse:
+        try:
+            return ReportVersionResponse(
+                **generate_report(
+                    current_settings,
+                    case_id,
+                    payload.sample_ids,
+                )
+            )
+        except ReportNotFoundError as error:
+            raise HTTPException(
+                status_code=404,
+                detail="The selected case was not found.",
+            ) from error
+        except ReportGenerationError as error:
+            raise HTTPException(status_code=409, detail=str(error)) from error
+
+    @application.get("/api/v1/reports/files/{file_id}")
+    def download_report_file(file_id: str) -> FileResponse:
+        try:
+            path, mime_type, filename = report_file(
+                current_settings,
+                file_id,
+            )
+        except ReportNotFoundError as error:
+            raise HTTPException(
+                status_code=404,
+                detail="The issued report file was not found.",
+            ) from error
+        except ReportIntegrityError as error:
+            raise HTTPException(status_code=409, detail=str(error)) from error
+        return FileResponse(
+            path,
+            media_type=mime_type,
+            filename=filename,
+        )
 
     def intake_response(job: IntakeJob) -> IntakeJobResponse:
         result = (

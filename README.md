@@ -21,6 +21,8 @@ reverse-engineering tools.
   filtering, case-officer dispositions, and recalculation snapshots
 - Phase 07 complete: normalized indicators, cross-sample correlation,
   provenance, context flags, lawful-process guardrails, and officer review
+- Phase 08 complete: immutable officer and technical reports, indicator exports,
+  versioned evidence snapshots, integrity manifests, and hashed evidence packages
 
 See the [phase roadmap](docs/finalised%20plan/phases/00_Phase_Roadmap.md) for
 the complete delivery plan.
@@ -35,6 +37,7 @@ Electron + React + TypeScript
       -> Isolated static-analysis worker
       -> Versioned findings rule service
       -> Indicator normalization and correlation service
+      -> Immutable report and evidence export service
       -> Dynamic-analysis workers in later phases
 ```
 

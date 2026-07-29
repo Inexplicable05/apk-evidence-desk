@@ -583,6 +583,93 @@ def _migration_007(connection: sqlite3.Connection) -> None:
     )
 
 
+def _migration_008(connection: sqlite3.Connection) -> None:
+    connection.execute(
+        """
+        CREATE TABLE report_versions (
+            id TEXT PRIMARY KEY,
+            case_id TEXT NOT NULL,
+            version INTEGER NOT NULL CHECK (version > 0),
+            status TEXT NOT NULL
+                CHECK (
+                    status IN (
+                        'generating', 'completed', 'failed'
+                    )
+                ),
+            snapshot_schema_version TEXT NOT NULL,
+            source_fingerprint TEXT,
+            snapshot_json TEXT,
+            snapshot_sha256 TEXT,
+            output_directory TEXT,
+            package_sha256 TEXT,
+            generated_by TEXT NOT NULL,
+            error_message TEXT,
+            generated_at TEXT NOT NULL,
+            completed_at TEXT,
+            FOREIGN KEY (case_id) REFERENCES cases (id) ON DELETE RESTRICT,
+            UNIQUE (case_id, version)
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE TABLE report_samples (
+            report_id TEXT NOT NULL,
+            sample_id TEXT NOT NULL,
+            PRIMARY KEY (report_id, sample_id),
+            FOREIGN KEY (report_id)
+                REFERENCES report_versions (id) ON DELETE RESTRICT,
+            FOREIGN KEY (sample_id)
+                REFERENCES samples (id) ON DELETE RESTRICT
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE TABLE report_files (
+            id TEXT PRIMARY KEY,
+            report_id TEXT NOT NULL,
+            file_type TEXT NOT NULL
+                CHECK (
+                    file_type IN (
+                        'officer_pdf', 'technical_html',
+                        'indicators_json', 'indicators_csv',
+                        'snapshot_json', 'manifest_json',
+                        'evidence_package_zip'
+                    )
+                ),
+            filename TEXT NOT NULL,
+            evidence_path TEXT NOT NULL,
+            mime_type TEXT NOT NULL,
+            sha256 TEXT NOT NULL,
+            file_size INTEGER NOT NULL CHECK (file_size >= 0),
+            created_at TEXT NOT NULL,
+            FOREIGN KEY (report_id)
+                REFERENCES report_versions (id) ON DELETE RESTRICT,
+            UNIQUE (report_id, file_type)
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE INDEX idx_report_versions_case
+        ON report_versions (case_id, version DESC)
+        """
+    )
+    connection.execute(
+        """
+        CREATE INDEX idx_report_samples_sample
+        ON report_samples (sample_id, report_id)
+        """
+    )
+    connection.execute(
+        """
+        CREATE INDEX idx_report_files_report
+        ON report_files (report_id, file_type)
+        """
+    )
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     (1, "create_audit_log", _migration_001),
     (2, "create_cases_and_samples", _migration_002),
@@ -591,6 +678,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     (5, "expand_advanced_static_evidence", _migration_005),
     (6, "add_findings_and_risk_review", _migration_006),
     (7, "add_indicators_and_attribution_leads", _migration_007),
+    (8, "add_versioned_reports_and_exports", _migration_008),
 )
 
 
