@@ -1,0 +1,150 @@
+import type {
+  CaseDetail,
+  CaseListResponse,
+  CaseStatus,
+  HealthResponse,
+  OverallAnalysisStatus,
+  ReadinessResponse
+} from "./types";
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public readonly status?: number
+  ) {
+    super(message);
+  }
+}
+
+async function readErrorMessage(response: Response): Promise<string> {
+  try {
+    const body = (await response.json()) as {
+      error?: { message?: string };
+    };
+    return body.error?.message ?? `Local service returned ${response.status}.`;
+  } catch {
+    return `Local service returned ${response.status}.`;
+  }
+}
+
+async function requestJson<T>(
+  apiBaseUrl: string,
+  path: string,
+  init?: RequestInit
+): Promise<T> {
+  const response = await fetch(`${apiBaseUrl}${path}`, {
+    ...init,
+    headers: {
+      Accept: "application/json",
+      ...init?.headers
+    }
+  });
+
+  if (!response.ok) {
+    throw new ApiError(await readErrorMessage(response), response.status);
+  }
+
+  return response.json() as Promise<T>;
+}
+
+export async function loadSystemData(apiBaseUrl: string): Promise<{
+  health: HealthResponse;
+  readiness: ReadinessResponse;
+}> {
+  const [health, readiness] = await Promise.all([
+    requestJson<HealthResponse>(apiBaseUrl, "/api/v1/health"),
+    requestJson<ReadinessResponse>(apiBaseUrl, "/api/v1/readiness")
+  ]);
+
+  return { health, readiness };
+}
+
+export interface CaseListParameters {
+  query?: string;
+  caseStatus?: CaseStatus | "all";
+  analysisStatus?: OverallAnalysisStatus | "all";
+  page?: number;
+  pageSize?: number;
+  signal?: AbortSignal;
+}
+
+export function loadCases(
+  apiBaseUrl: string,
+  parameters: CaseListParameters
+): Promise<CaseListResponse> {
+  const search = new URLSearchParams();
+  const trimmedQuery = parameters.query?.trim();
+  if (trimmedQuery) {
+    search.set("query", trimmedQuery);
+  }
+  if (parameters.caseStatus && parameters.caseStatus !== "all") {
+    search.set("case_status", parameters.caseStatus);
+  }
+  if (
+    parameters.analysisStatus &&
+    parameters.analysisStatus !== "all"
+  ) {
+    search.set("analysis_status", parameters.analysisStatus);
+  }
+  search.set("page", String(parameters.page ?? 1));
+  search.set("page_size", String(parameters.pageSize ?? 50));
+
+  return requestJson<CaseListResponse>(
+    apiBaseUrl,
+    `/api/v1/cases?${search.toString()}`,
+    { signal: parameters.signal }
+  );
+}
+
+export function loadCase(
+  apiBaseUrl: string,
+  caseId: string,
+  signal?: AbortSignal
+): Promise<CaseDetail> {
+  return requestJson<CaseDetail>(
+    apiBaseUrl,
+    `/api/v1/cases/${encodeURIComponent(caseId)}`,
+    { signal }
+  );
+}
+
+export function setCaseArchived(
+  apiBaseUrl: string,
+  caseId: string,
+  archived: boolean
+): Promise<CaseDetail> {
+  return requestJson<CaseDetail>(
+    apiBaseUrl,
+    `/api/v1/cases/${encodeURIComponent(caseId)}/${
+      archived ? "archive" : "restore"
+    }`,
+    { method: "POST" }
+  );
+}
+
+export async function recordCaseOpened(
+  apiBaseUrl: string,
+  caseId: string
+): Promise<void> {
+  await requestJson(
+    apiBaseUrl,
+    `/api/v1/cases/${encodeURIComponent(caseId)}/opened`,
+    { method: "POST" }
+  );
+}
+
+export async function recordAuditEvent(
+  apiBaseUrl: string,
+  action: string,
+  detail: string
+): Promise<void> {
+  const response = await fetch(`${apiBaseUrl}/api/v1/audit/events`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action, detail })
+  });
+
+  if (!response.ok) {
+    throw new ApiError("The audit event could not be recorded.", response.status);
+  }
+}

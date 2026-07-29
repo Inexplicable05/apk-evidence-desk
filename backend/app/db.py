@@ -1,0 +1,174 @@
+from __future__ import annotations
+
+import sqlite3
+from collections.abc import Callable, Sequence
+from pathlib import Path
+
+Migration = tuple[int, str, Callable[[sqlite3.Connection], None]]
+
+
+def _migration_001(connection: sqlite3.Connection) -> None:
+    connection.execute(
+        """
+        CREATE TABLE audit_log (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            occurred_at TEXT NOT NULL,
+            action TEXT NOT NULL,
+            detail TEXT NOT NULL
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE INDEX idx_audit_log_occurred_at
+            ON audit_log (occurred_at DESC)
+        """
+    )
+
+
+def _migration_002(connection: sqlite3.Connection) -> None:
+    connection.execute(
+        """
+        CREATE TABLE cases (
+            id TEXT PRIMARY KEY,
+            case_number TEXT NOT NULL COLLATE NOCASE UNIQUE,
+            title TEXT NOT NULL,
+            officer_name TEXT NOT NULL,
+            agency_unit TEXT,
+            case_status TEXT NOT NULL DEFAULT 'active'
+                CHECK (case_status IN ('active', 'archived')),
+            evidence_path TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            archived_at TEXT
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE TABLE samples (
+            id TEXT PRIMARY KEY,
+            case_id TEXT NOT NULL,
+            apk_filename TEXT NOT NULL,
+            sha256 TEXT NOT NULL COLLATE NOCASE,
+            static_status TEXT NOT NULL DEFAULT 'not_started'
+                CHECK (
+                    static_status IN (
+                        'not_started', 'queued', 'running', 'partial',
+                        'completed', 'failed'
+                    )
+                ),
+            dynamic_status TEXT NOT NULL DEFAULT 'not_started'
+                CHECK (
+                    dynamic_status IN (
+                        'not_started', 'queued', 'running', 'partial',
+                        'completed', 'failed'
+                    )
+                ),
+            report_status TEXT NOT NULL DEFAULT 'not_available'
+                CHECK (
+                    report_status IN (
+                        'not_available', 'available', 'outdated', 'failed'
+                    )
+                ),
+            created_at TEXT NOT NULL,
+            FOREIGN KEY (case_id) REFERENCES cases (id) ON DELETE RESTRICT
+        )
+        """
+    )
+    connection.execute(
+        "CREATE INDEX idx_cases_updated_at ON cases (updated_at DESC)"
+    )
+    connection.execute(
+        "CREATE INDEX idx_cases_status ON cases (case_status, updated_at DESC)"
+    )
+    connection.execute(
+        "CREATE INDEX idx_cases_number ON cases (case_number)"
+    )
+    connection.execute(
+        "CREATE INDEX idx_cases_title ON cases (title)"
+    )
+    connection.execute(
+        "CREATE INDEX idx_cases_officer ON cases (officer_name)"
+    )
+    connection.execute(
+        "CREATE INDEX idx_samples_case_id ON samples (case_id)"
+    )
+    connection.execute(
+        "CREATE INDEX idx_samples_filename ON samples (apk_filename)"
+    )
+    connection.execute(
+        "CREATE INDEX idx_samples_sha256 ON samples (sha256)"
+    )
+
+
+MIGRATIONS: tuple[Migration, ...] = (
+    (1, "create_audit_log", _migration_001),
+    (2, "create_cases_and_samples", _migration_002),
+)
+
+
+def connect(database_path: Path) -> sqlite3.Connection:
+    connection = sqlite3.connect(database_path, timeout=5)
+    connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA foreign_keys = ON")
+    connection.execute("PRAGMA journal_mode = WAL")
+    return connection
+
+
+def run_migrations(
+    database_path: Path,
+    migrations: Sequence[Migration] = MIGRATIONS,
+) -> int:
+    database_path.parent.mkdir(parents=True, exist_ok=True)
+
+    with connect(database_path) as connection:
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS schema_migrations (
+                version INTEGER PRIMARY KEY,
+                name TEXT NOT NULL,
+                applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+        connection.commit()
+        applied = {
+            row["version"]
+            for row in connection.execute(
+                "SELECT version FROM schema_migrations"
+            ).fetchall()
+        }
+
+        for version, name, migration in migrations:
+            if version in applied:
+                continue
+
+            try:
+                connection.execute("BEGIN")
+                migration(connection)
+                connection.execute(
+                    """
+                    INSERT INTO schema_migrations (version, name)
+                    VALUES (?, ?)
+                    """,
+                    (version, name),
+                )
+                connection.commit()
+            except Exception:
+                connection.rollback()
+                raise
+
+        row = connection.execute(
+            "SELECT COALESCE(MAX(version), 0) AS version FROM schema_migrations"
+        ).fetchone()
+        return int(row["version"])
+
+
+def check_database(database_path: Path) -> bool:
+    try:
+        with connect(database_path) as connection:
+            row = connection.execute("PRAGMA quick_check").fetchone()
+            return bool(row and row[0] == "ok")
+    except sqlite3.Error:
+        return False

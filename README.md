@@ -1,0 +1,52 @@
+# APK Evidence Desk
+
+A local-first Electron desktop application for officer-friendly Android APK
+analysis. It is intended for police officers, investigators, and cybercrime
+teams who need evidence-backed findings without working directly with
+reverse-engineering tools.
+
+## Current Status
+
+- Phase 01 complete: Electron foundation, local FastAPI service, SQLite
+  migrations, readiness checks, and audit logging
+- Phase 02 complete: searchable case dashboard, analysis status tracking,
+  case workspace, and recoverable archiving
+- Phase 03 next: case creation, APK intake, hashing, validation, and evidence
+  preservation
+
+See the [phase roadmap](docs/finalised%20plan/phases/00_Phase_Roadmap.md) for
+the complete delivery plan.
+
+## Architecture
+
+```text
+Electron + React + TypeScript
+  -> Local FastAPI service
+      -> SQLite case database
+      -> Local evidence storage
+      -> Static and dynamic analysis workers in later phases
+```
+
+The application runs locally and works offline. APK files must never be
+executed on the Windows host. Runtime analysis will only occur inside an
+isolated Android sandbox in later phases.
+
+## Development
+
+```powershell
+npm.cmd install
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements-dev.txt
+npm.cmd run dev
+```
+
+The Electron main process starts the FastAPI service on a free localhost port. Development data is stored in Electron's application data directory, not in this repository.
+
+## Verification
+
+```powershell
+npm.cmd run typecheck
+npm.cmd test
+.\.venv\Scripts\python.exe -m pytest backend\tests
+npm.cmd run build
+```

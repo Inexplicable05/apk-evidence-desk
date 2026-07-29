@@ -1,0 +1,27 @@
+import { describe, expect, it } from "vitest";
+import { features, findFeature } from "../src/featureRegistry";
+
+describe("feature registry", () => {
+  it("only exposes completed phase features", () => {
+    const available = features.filter((feature) => feature.available);
+    expect(available.map((feature) => feature.id)).toEqual([
+      "overview",
+      "cases"
+    ]);
+  });
+
+  it("maps every unavailable feature to a future phase", () => {
+    for (const feature of features.filter((item) => !item.available)) {
+      expect(feature.phase).toBeGreaterThan(1);
+      expect(feature.phaseName.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("does not resolve unknown routes", () => {
+    expect(findFeature("/not-a-real-route")).toBeUndefined();
+  });
+
+  it("routes a case workspace through the Cases feature", () => {
+    expect(findFeature("/cases/case-123")?.id).toBe("cases");
+  });
+});

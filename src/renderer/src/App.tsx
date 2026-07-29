@@ -1,0 +1,103 @@
+import { useEffect } from "react";
+import { recordAuditEvent } from "./api";
+import { AppErrorBoundary } from "./components/AppErrorBoundary";
+import { CaseDashboard } from "./components/CaseDashboard";
+import { CaseWorkspace } from "./components/CaseWorkspace";
+import { Sidebar } from "./components/Sidebar";
+import { SystemOverview } from "./components/SystemOverview";
+import { UnavailableFeature } from "./components/UnavailableFeature";
+import { caseIdFromPath, findFeature } from "./featureRegistry";
+import { useHashRoute } from "./hooks/useHashRoute";
+import { useSystemStatus } from "./hooks/useSystemStatus";
+
+function Workspace() {
+  const [currentPath, navigate] = useHashRoute();
+  const system = useSystemStatus();
+  const feature = findFeature(currentPath);
+  const caseId = caseIdFromPath(currentPath);
+
+  useEffect(() => {
+    document.querySelector<HTMLElement>(".content")?.scrollTo(0, 0);
+    document.querySelector<HTMLElement>(".sidebar nav")?.scrollTo(0, 0);
+    window.scrollTo(0, 0);
+  }, [currentPath]);
+
+  useEffect(() => {
+    if (!feature || !system.backend.apiBaseUrl) {
+      return;
+    }
+
+    void recordAuditEvent(
+      system.backend.apiBaseUrl,
+      "feature_opened",
+      feature.id
+    );
+  }, [feature, system.backend.apiBaseUrl]);
+
+  let content;
+  if (feature?.id === "overview") {
+    content = (
+      <SystemOverview
+        backend={system.backend}
+        health={system.health}
+        readiness={system.readiness}
+        loading={system.loading}
+        error={system.error}
+        onRefresh={() => void system.refresh()}
+        onRestart={() => void system.restart()}
+        onCreateCase={() => navigate("/new-case")}
+      />
+    );
+  } else if (feature?.id === "cases" && caseId) {
+    content = (
+      <CaseWorkspace
+        apiBaseUrl={system.backend.apiBaseUrl}
+        serviceError={system.error}
+        caseId={caseId}
+        onBack={() => navigate("/cases")}
+      />
+    );
+  } else if (feature?.id === "cases") {
+    content = (
+      <CaseDashboard
+        apiBaseUrl={system.backend.apiBaseUrl}
+        serviceError={system.error}
+        onOpenCase={(id) => navigate(`/cases/${encodeURIComponent(id)}`)}
+        onCreateCase={() => navigate("/new-case")}
+      />
+    );
+  } else if (feature && !feature.available) {
+    content = (
+      <UnavailableFeature feature={feature} onBack={() => navigate("/")} />
+    );
+  } else {
+    content = (
+      <UnavailableFeature
+        feature={{
+          id: "unknown",
+          label: "Unknown destination",
+          route: currentPath,
+          phase: 1,
+          phaseName: "Application Foundation",
+          available: false
+        }}
+        onBack={() => navigate("/")}
+      />
+    );
+  }
+
+  return (
+    <div className="app-shell">
+      <Sidebar currentPath={currentPath} onNavigate={navigate} />
+      <main className="content">{content}</main>
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <AppErrorBoundary>
+      <Workspace />
+    </AppErrorBoundary>
+  );
+}
