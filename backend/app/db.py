@@ -348,12 +348,130 @@ def _migration_005(connection: sqlite3.Connection) -> None:
     )
 
 
+def _migration_006(connection: sqlite3.Connection) -> None:
+    connection.execute(
+        """
+        CREATE TABLE risk_snapshots (
+            id TEXT PRIMARY KEY,
+            sample_id TEXT NOT NULL,
+            static_job_id TEXT NOT NULL,
+            rule_set_version TEXT NOT NULL,
+            evidence_fingerprint TEXT NOT NULL,
+            overall_risk TEXT NOT NULL
+                CHECK (
+                    overall_risk IN (
+                        'low', 'medium', 'high', 'critical',
+                        'needs_expert_review'
+                    )
+                ),
+            risk_points INTEGER NOT NULL CHECK (risk_points >= 0),
+            coverage_status TEXT NOT NULL
+                CHECK (coverage_status IN ('complete', 'partial')),
+            coverage_note TEXT,
+            explanation_json TEXT NOT NULL,
+            is_current INTEGER NOT NULL DEFAULT 1
+                CHECK (is_current IN (0, 1)),
+            generated_at TEXT NOT NULL,
+            FOREIGN KEY (sample_id) REFERENCES samples (id) ON DELETE RESTRICT,
+            FOREIGN KEY (static_job_id)
+                REFERENCES static_analysis_jobs (id) ON DELETE RESTRICT
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE TABLE findings (
+            id TEXT PRIMARY KEY,
+            snapshot_id TEXT NOT NULL,
+            sample_id TEXT NOT NULL,
+            rule_id TEXT NOT NULL,
+            category TEXT NOT NULL,
+            title TEXT NOT NULL,
+            severity TEXT NOT NULL
+                CHECK (severity IN ('low', 'medium', 'high', 'critical')),
+            confidence TEXT NOT NULL
+                CHECK (confidence IN ('low', 'medium', 'high')),
+            analysis_type TEXT NOT NULL
+                CHECK (analysis_type IN ('static', 'dynamic')),
+            claim_status TEXT NOT NULL
+                CHECK (claim_status IN ('possible', 'observed')),
+            why_it_matters TEXT NOT NULL,
+            recommended_next_step TEXT NOT NULL,
+            evidence_ids_json TEXT NOT NULL,
+            source_summary_json TEXT NOT NULL,
+            evidence_conflict INTEGER NOT NULL DEFAULT 0
+                CHECK (evidence_conflict IN (0, 1)),
+            conflict_note TEXT,
+            score_contribution INTEGER NOT NULL
+                CHECK (score_contribution >= 0),
+            created_at TEXT NOT NULL,
+            FOREIGN KEY (snapshot_id)
+                REFERENCES risk_snapshots (id) ON DELETE RESTRICT,
+            FOREIGN KEY (sample_id) REFERENCES samples (id) ON DELETE RESTRICT,
+            UNIQUE (snapshot_id, rule_id)
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE TABLE finding_reviews (
+            id TEXT PRIMARY KEY,
+            sample_id TEXT NOT NULL,
+            rule_id TEXT NOT NULL,
+            rule_set_version TEXT NOT NULL,
+            evidence_fingerprint TEXT NOT NULL,
+            disposition TEXT NOT NULL
+                CHECK (
+                    disposition IN (
+                        'unreviewed', 'relevant', 'not_relevant',
+                        'needs_expert', 'referred'
+                    )
+                ),
+            note TEXT,
+            reviewed_by TEXT NOT NULL,
+            reviewed_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            FOREIGN KEY (sample_id) REFERENCES samples (id) ON DELETE RESTRICT,
+            UNIQUE (
+                sample_id, rule_id, rule_set_version, evidence_fingerprint
+            )
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE UNIQUE INDEX idx_risk_snapshot_current
+        ON risk_snapshots (sample_id)
+        WHERE is_current = 1
+        """
+    )
+    connection.execute(
+        """
+        CREATE INDEX idx_risk_snapshots_sample
+        ON risk_snapshots (sample_id, generated_at DESC)
+        """
+    )
+    connection.execute(
+        """
+        CREATE INDEX idx_findings_snapshot
+        ON findings (snapshot_id, severity, category)
+        """
+    )
+    connection.execute(
+        """
+        CREATE INDEX idx_finding_reviews_sample
+        ON finding_reviews (sample_id, updated_at DESC)
+        """
+    )
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     (1, "create_audit_log", _migration_001),
     (2, "create_cases_and_samples", _migration_002),
     (3, "add_intake_evidence_fields", _migration_003),
     (4, "add_core_static_analysis", _migration_004),
     (5, "expand_advanced_static_evidence", _migration_005),
+    (6, "add_findings_and_risk_review", _migration_006),
 )
 
 

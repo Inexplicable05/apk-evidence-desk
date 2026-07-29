@@ -8,7 +8,8 @@ describe("feature registry", () => {
       "overview",
       "cases",
       "new-case",
-      "static-analysis"
+      "static-analysis",
+      "findings"
     ]);
   });
 
@@ -31,5 +32,9 @@ describe("feature registry", () => {
     expect(findFeature("/static-analysis/sample-123")?.id).toBe(
       "static-analysis"
     );
+  });
+
+  it("routes a selected sample through Findings", () => {
+    expect(findFeature("/findings/sample-123")?.id).toBe("findings");
   });
 });

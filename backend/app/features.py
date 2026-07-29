@@ -39,7 +39,7 @@ FEATURES = (
         "route": "/findings",
         "phase": 6,
         "phase_name": "Findings and Risk Review",
-        "available": False,
+        "available": True,
     },
     {
         "id": "indicators",

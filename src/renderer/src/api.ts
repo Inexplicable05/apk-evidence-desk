@@ -2,11 +2,15 @@ import type {
   CaseDetail,
   CaseListResponse,
   CaseStatus,
+  FindingDisposition,
+  FindingReview,
+  FindingSampleListResponse,
   HealthResponse,
   IntakeCreateInput,
   IntakeJob,
   OverallAnalysisStatus,
   ReadinessResponse,
+  RiskSnapshot,
   StaticJob,
   StaticSampleListResponse
 } from "./types";
@@ -236,5 +240,44 @@ export function retryStaticAnalysis(
     apiBaseUrl,
     `/api/v1/static-analysis/jobs/${encodeURIComponent(jobId)}/retry`,
     { method: "POST" }
+  );
+}
+
+export function loadFindingSamples(
+  apiBaseUrl: string,
+  signal?: AbortSignal
+): Promise<FindingSampleListResponse> {
+  return requestJson<FindingSampleListResponse>(
+    apiBaseUrl,
+    "/api/v1/findings/samples",
+    { signal }
+  );
+}
+
+export function recalculateFindings(
+  apiBaseUrl: string,
+  sampleId: string
+): Promise<RiskSnapshot> {
+  return requestJson<RiskSnapshot>(
+    apiBaseUrl,
+    `/api/v1/findings/samples/${encodeURIComponent(sampleId)}/recalculate`,
+    { method: "POST" }
+  );
+}
+
+export function saveFindingReview(
+  apiBaseUrl: string,
+  findingId: string,
+  disposition: FindingDisposition,
+  note: string | null
+): Promise<FindingReview> {
+  return requestJson<FindingReview>(
+    apiBaseUrl,
+    `/api/v1/findings/${encodeURIComponent(findingId)}/review`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ disposition, note })
+    }
   );
 }

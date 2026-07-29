@@ -222,3 +222,94 @@ class StaticSampleResponse(BaseModel):
 
 class StaticSampleListResponse(BaseModel):
     samples: list[StaticSampleResponse]
+
+
+RiskLevel = Literal[
+    "low", "medium", "high", "critical", "needs_expert_review"
+]
+FindingSeverity = Literal["low", "medium", "high", "critical"]
+FindingConfidence = Literal["low", "medium", "high"]
+FindingDisposition = Literal[
+    "unreviewed",
+    "relevant",
+    "not_relevant",
+    "needs_expert",
+    "referred",
+]
+
+
+class FindingSourceResponse(BaseModel):
+    evidence_id: str
+    display_name: str
+    value_summary: str
+    claim_label: str
+    tool_name: str
+    tool_version: str
+    artifact_id: str
+    artifact_type: str
+    artifact_sha256: str
+
+
+class FindingReviewResponse(BaseModel):
+    disposition: FindingDisposition
+    note: str | None
+    reviewed_by: str | None
+    reviewed_at: datetime | None
+    updated_at: datetime | None
+
+
+class FindingResponse(BaseModel):
+    id: str
+    rule_id: str
+    category: str
+    title: str
+    severity: FindingSeverity
+    confidence: FindingConfidence
+    analysis_type: Literal["static", "dynamic"]
+    claim_status: Literal["possible", "observed"]
+    why_it_matters: str
+    recommended_next_step: str
+    evidence_ids: list[str]
+    sources: list[FindingSourceResponse]
+    evidence_conflict: bool
+    conflict_note: str | None
+    score_contribution: int = Field(ge=0)
+    review: FindingReviewResponse
+
+
+class RiskSnapshotResponse(BaseModel):
+    id: str
+    static_job_id: str
+    rule_set_version: str
+    evidence_fingerprint: str
+    overall_risk: RiskLevel
+    risk_points: int = Field(ge=0)
+    coverage_status: Literal["complete", "partial"]
+    coverage_note: str | None
+    explanation: list[str]
+    generated_at: datetime
+    findings: list[FindingResponse]
+
+
+class FindingSampleResponse(BaseModel):
+    sample_id: str
+    case_id: str
+    case_number: str
+    case_title: str
+    case_status: CaseStatus
+    apk_filename: str
+    sha256: str
+    file_size: int | None
+    static_status: AnalysisStepStatus
+    latest_job_status: StaticJobStatus | None
+    snapshot_stale: bool
+    snapshot: RiskSnapshotResponse | None
+
+
+class FindingSampleListResponse(BaseModel):
+    samples: list[FindingSampleResponse]
+
+
+class FindingReviewRequest(BaseModel):
+    disposition: FindingDisposition
+    note: str | None = Field(default=None, max_length=2_000)

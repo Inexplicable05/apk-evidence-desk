@@ -11,14 +11,14 @@ from backend.app.db import MIGRATIONS, connect, run_migrations
 def test_migrations_are_idempotent(tmp_path: Path) -> None:
     database_path = tmp_path / "test.sqlite3"
 
-    assert run_migrations(database_path) == 5
-    assert run_migrations(database_path) == 5
+    assert run_migrations(database_path) == 6
+    assert run_migrations(database_path) == 6
 
     with connect(database_path) as connection:
         count = connection.execute(
             "SELECT COUNT(*) AS count FROM schema_migrations"
         ).fetchone()["count"]
-        assert count == 5
+        assert count == 6
 
 
 def test_failed_migration_is_not_recorded(tmp_path: Path) -> None:
@@ -51,7 +51,7 @@ def test_partially_migrated_database_advances_safely(tmp_path: Path) -> None:
     database_path = tmp_path / "partial.sqlite3"
 
     assert run_migrations(database_path, MIGRATIONS[:1]) == 1
-    assert run_migrations(database_path) == 5
+    assert run_migrations(database_path) == 6
 
     with connect(database_path) as connection:
         tables = {
@@ -63,7 +63,8 @@ def test_partially_migrated_database_advances_safely(tmp_path: Path) -> None:
                     'audit_log', 'cases', 'samples',
                     'supporting_evidence', 'chain_of_custody',
                     'static_analysis_jobs', 'analysis_artifacts',
-                    'static_evidence'
+                    'static_evidence', 'risk_snapshots', 'findings',
+                    'finding_reviews'
                 )
                 """
             ).fetchall()
@@ -78,6 +79,9 @@ def test_partially_migrated_database_advances_safely(tmp_path: Path) -> None:
         "static_analysis_jobs",
         "analysis_artifacts",
         "static_evidence",
+        "risk_snapshots",
+        "findings",
+        "finding_reviews",
     }
 
 
@@ -154,7 +158,7 @@ def test_advanced_evidence_migration_preserves_core_rows(
             """
         )
 
-    assert run_migrations(database_path) == 5
+    assert run_migrations(database_path) == 6
 
     with connect(database_path) as connection:
         preserved = connection.execute(
