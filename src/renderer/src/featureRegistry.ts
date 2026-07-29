@@ -63,7 +63,7 @@ export const features: Feature[] = [
     route: "/sandbox",
     phase: 9,
     phaseName: "Dynamic Sandbox Readiness",
-    available: false
+    available: true
   },
   {
     id: "evidence-graph",

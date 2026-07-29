@@ -103,6 +103,8 @@ def test_case_list_has_real_empty_state(tmp_path: Path) -> None:
             "needs_review": 0,
             "archived": 0,
         },
+        "sandbox_state": "not_checked",
+        "sandbox_installation_enabled": False,
     }
 
 

@@ -670,6 +670,103 @@ def _migration_008(connection: sqlite3.Connection) -> None:
     )
 
 
+def _migration_009(connection: sqlite3.Connection) -> None:
+    connection.execute(
+        """
+        CREATE TABLE sandbox_profiles (
+            id TEXT PRIMARY KEY,
+            avd_name TEXT NOT NULL UNIQUE,
+            config_path TEXT NOT NULL,
+            system_image TEXT,
+            android_api TEXT,
+            android_version TEXT,
+            architecture TEXT,
+            play_store_enabled INTEGER NOT NULL DEFAULT 0
+                CHECK (play_store_enabled IN (0, 1)),
+            is_selected INTEGER NOT NULL DEFAULT 0
+                CHECK (is_selected IN (0, 1)),
+            approved_at TEXT,
+            clean_snapshot_name TEXT,
+            clean_snapshot_verified_at TEXT,
+            baseline_package_fingerprint TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE UNIQUE INDEX idx_sandbox_profile_selected
+        ON sandbox_profiles (is_selected)
+        WHERE is_selected = 1
+        """
+    )
+    connection.execute(
+        """
+        CREATE TABLE sandbox_readiness_runs (
+            id TEXT PRIMARY KEY,
+            status TEXT NOT NULL
+                CHECK (
+                    status IN (
+                        'checking', 'ready', 'blocked', 'failed'
+                    )
+                ),
+            profile_id TEXT,
+            installation_enabled INTEGER NOT NULL DEFAULT 0
+                CHECK (installation_enabled IN (0, 1)),
+            host_json TEXT NOT NULL,
+            tool_versions_json TEXT NOT NULL,
+            started_at TEXT NOT NULL,
+            completed_at TEXT,
+            error_message TEXT,
+            FOREIGN KEY (profile_id)
+                REFERENCES sandbox_profiles (id) ON DELETE RESTRICT
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE TABLE sandbox_readiness_checks (
+            id TEXT PRIMARY KEY,
+            run_id TEXT NOT NULL,
+            check_key TEXT NOT NULL,
+            category TEXT NOT NULL
+                CHECK (
+                    category IN (
+                        'host', 'tools', 'profile', 'isolation', 'reset'
+                    )
+                ),
+            label TEXT NOT NULL,
+            status TEXT NOT NULL
+                CHECK (
+                    status IN (
+                        'passed', 'warning', 'blocked', 'not_checked'
+                    )
+                ),
+            detail TEXT NOT NULL,
+            repair_guidance TEXT,
+            detected_value TEXT,
+            checked_at TEXT NOT NULL,
+            FOREIGN KEY (run_id)
+                REFERENCES sandbox_readiness_runs (id) ON DELETE RESTRICT,
+            UNIQUE (run_id, check_key)
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE INDEX idx_sandbox_runs_started
+        ON sandbox_readiness_runs (started_at DESC)
+        """
+    )
+    connection.execute(
+        """
+        CREATE INDEX idx_sandbox_checks_run
+        ON sandbox_readiness_checks (run_id, category, check_key)
+        """
+    )
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     (1, "create_audit_log", _migration_001),
     (2, "create_cases_and_samples", _migration_002),
@@ -679,6 +776,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     (6, "add_findings_and_risk_review", _migration_006),
     (7, "add_indicators_and_attribution_leads", _migration_007),
     (8, "add_versioned_reports_and_exports", _migration_008),
+    (9, "add_dynamic_sandbox_readiness", _migration_009),
 )
 
 

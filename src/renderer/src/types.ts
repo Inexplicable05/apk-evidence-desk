@@ -103,6 +103,8 @@ export interface CaseListResponse {
   page: number;
   page_size: number;
   counts: CaseDashboardCounts;
+  sandbox_state: "not_checked" | "ready" | "blocked" | "failed";
+  sandbox_installation_enabled: boolean;
 }
 
 export interface SelectedFile {
@@ -677,6 +679,85 @@ export interface ReportWorkspace {
     outdated_count: number;
     ready_case_count: number;
   };
+}
+
+export type SandboxCheckStatus =
+  | "passed"
+  | "warning"
+  | "blocked"
+  | "not_checked";
+export type SandboxState =
+  | "not_checked"
+  | "checking"
+  | "ready"
+  | "blocked"
+  | "failed"
+  | "repairing";
+export type SandboxCheckCategory =
+  | "host"
+  | "tools"
+  | "profile"
+  | "isolation"
+  | "reset";
+
+export interface SandboxCheck {
+  key: string;
+  category: SandboxCheckCategory;
+  label: string;
+  status: SandboxCheckStatus;
+  detail: string;
+  repair_guidance: string | null;
+  detected_value: string | null;
+  checked_at: string | null;
+}
+
+export interface SandboxProfileCandidate {
+  avd_name: string;
+  config_path: string;
+  system_image: string | null;
+  android_api: string | null;
+  android_version: string | null;
+  architecture: string | null;
+  play_store_enabled: boolean;
+}
+
+export interface SandboxProfile extends SandboxProfileCandidate {
+  id: string;
+  selected: boolean;
+  approved_at: string | null;
+  clean_snapshot_name: string | null;
+  clean_snapshot_verified_at: string | null;
+}
+
+export interface SandboxWorkspace {
+  state: SandboxState;
+  installation_enabled: boolean;
+  last_checked_at: string | null;
+  host: {
+    platform?: string;
+    physical_memory_bytes?: number | null;
+    free_disk_bytes?: number | null;
+  };
+  tool_versions: Record<string, string | null>;
+  checks: SandboxCheck[];
+  profiles: SandboxProfileCandidate[];
+  selected_profile: SandboxProfile | null;
+  summary: {
+    passed: number;
+    warning: number;
+    blocked: number;
+    not_checked: number;
+  };
+}
+
+export interface SandboxResetJob {
+  id: string;
+  status: "queued" | "running" | "completed" | "failed" | "cancelled";
+  progress: number;
+  message: string;
+  error_message: string | null;
+  created_at: string;
+  completed_at: string | null;
 }
 
 export interface ElectronBridge {

@@ -11,7 +11,8 @@ describe("feature registry", () => {
       "static-analysis",
       "findings",
       "indicators",
-      "reports"
+      "reports",
+      "sandbox"
     ]);
   });
 

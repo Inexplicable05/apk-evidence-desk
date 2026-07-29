@@ -108,6 +108,8 @@ class CaseListResponse(BaseModel):
     page: int
     page_size: int
     counts: CaseDashboardCountsResponse
+    sandbox_state: Literal["not_checked", "ready", "blocked", "failed"]
+    sandbox_installation_enabled: bool
 
 
 class IntakeAttachmentRequest(BaseModel):
@@ -518,3 +520,77 @@ class ReportGenerateRequest(BaseModel):
         if len(value) != len(set(value)):
             raise ValueError("Sample IDs must not contain duplicates.")
         return value
+
+
+SandboxCheckStatus = Literal[
+    "passed", "warning", "blocked", "not_checked"
+]
+SandboxState = Literal[
+    "not_checked", "checking", "ready", "blocked", "failed", "repairing"
+]
+
+
+class SandboxCheckResponse(BaseModel):
+    key: str
+    category: Literal["host", "tools", "profile", "isolation", "reset"]
+    label: str
+    status: SandboxCheckStatus
+    detail: str
+    repair_guidance: str | None
+    detected_value: str | None
+    checked_at: datetime | None = None
+
+
+class SandboxProfileCandidateResponse(BaseModel):
+    avd_name: str
+    config_path: str
+    system_image: str | None
+    android_api: str | None
+    android_version: str | None
+    architecture: str | None
+    play_store_enabled: bool
+
+
+class SandboxProfileResponse(SandboxProfileCandidateResponse):
+    id: str
+    selected: bool
+    approved_at: datetime | None
+    clean_snapshot_name: str | None
+    clean_snapshot_verified_at: datetime | None
+
+
+class SandboxSummaryResponse(BaseModel):
+    passed: int = Field(ge=0)
+    warning: int = Field(ge=0)
+    blocked: int = Field(ge=0)
+    not_checked: int = Field(ge=0)
+
+
+class SandboxWorkspaceResponse(BaseModel):
+    state: SandboxState
+    installation_enabled: bool
+    last_checked_at: datetime | None
+    host: dict[str, Any]
+    tool_versions: dict[str, str | None]
+    checks: list[SandboxCheckResponse]
+    profiles: list[SandboxProfileCandidateResponse]
+    selected_profile: SandboxProfileResponse | None
+    summary: SandboxSummaryResponse
+
+
+class SandboxProfileSelectRequest(BaseModel):
+    avd_name: str = Field(
+        min_length=1,
+        max_length=80,
+        pattern=r"^[A-Za-z0-9._-]+$",
+    )
+
+
+class SandboxResetJobResponse(BaseModel):
+    id: str
+    status: Literal["queued", "running", "completed", "failed", "cancelled"]
+    progress: int = Field(ge=0, le=100)
+    message: str
+    error_message: str | None
+    created_at: datetime
+    completed_at: datetime | None

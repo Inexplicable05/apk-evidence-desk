@@ -32,6 +32,8 @@ interface CasesState {
   items: CaseSummary[];
   total: number;
   counts: CaseDashboardCounts;
+  sandboxState: "not_checked" | "ready" | "blocked" | "failed";
+  sandboxInstallationEnabled: boolean;
   loading: boolean;
   error: string | null;
   reload: () => void;
@@ -114,6 +116,9 @@ export function useCases(
     items: data?.items ?? [],
     total: data?.total ?? 0,
     counts: data?.counts ?? EMPTY_COUNTS,
+    sandboxState: data?.sandbox_state ?? "not_checked",
+    sandboxInstallationEnabled:
+      data?.sandbox_installation_enabled ?? false,
     loading,
     error,
     reload,

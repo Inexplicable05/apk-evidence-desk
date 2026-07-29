@@ -16,6 +16,8 @@ import type {
   ReportVersion,
   ReportWorkspace,
   RiskSnapshot,
+  SandboxResetJob,
+  SandboxWorkspace,
   StaticJob,
   StaticSampleListResponse
 } from "./types";
@@ -344,5 +346,70 @@ export function generateCaseReport(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ sample_ids: sampleIds })
     }
+  );
+}
+
+export function loadSandboxWorkspace(
+  apiBaseUrl: string,
+  signal?: AbortSignal
+): Promise<SandboxWorkspace> {
+  return requestJson<SandboxWorkspace>(apiBaseUrl, "/api/v1/sandbox", {
+    signal
+  });
+}
+
+export function runSandboxChecks(
+  apiBaseUrl: string
+): Promise<SandboxWorkspace> {
+  return requestJson<SandboxWorkspace>(
+    apiBaseUrl,
+    "/api/v1/sandbox/checks",
+    { method: "POST" }
+  );
+}
+
+export function selectSandboxProfile(
+  apiBaseUrl: string,
+  avdName: string
+): Promise<SandboxWorkspace> {
+  return requestJson<SandboxWorkspace>(
+    apiBaseUrl,
+    "/api/v1/sandbox/profiles/select",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ avd_name: avdName })
+    }
+  );
+}
+
+export function verifySandboxReset(
+  apiBaseUrl: string
+): Promise<SandboxResetJob> {
+  return requestJson<SandboxResetJob>(
+    apiBaseUrl,
+    "/api/v1/sandbox/reset",
+    { method: "POST" }
+  );
+}
+
+export function getSandboxResetJob(
+  apiBaseUrl: string,
+  jobId: string
+): Promise<SandboxResetJob> {
+  return requestJson<SandboxResetJob>(
+    apiBaseUrl,
+    `/api/v1/sandbox/reset/${encodeURIComponent(jobId)}`
+  );
+}
+
+export function cancelSandboxReset(
+  apiBaseUrl: string,
+  jobId: string
+): Promise<SandboxResetJob> {
+  return requestJson<SandboxResetJob>(
+    apiBaseUrl,
+    `/api/v1/sandbox/reset/${encodeURIComponent(jobId)}`,
+    { method: "DELETE" }
   );
 }

@@ -70,6 +70,9 @@ from .schemas import (
     ReportVersionResponse,
     ReportWorkspaceResponse,
     RiskSnapshotResponse,
+    SandboxProfileSelectRequest,
+    SandboxResetJobResponse,
+    SandboxWorkspaceResponse,
     StaticJobResponse,
     StaticSampleListResponse,
 )
@@ -80,6 +83,14 @@ from .reports import (
     generate_report,
     list_report_cases,
     report_file,
+)
+from .sandbox import (
+    SandboxError,
+    SandboxProfileNotFoundError,
+    SandboxResetManager,
+    sandbox_workspace,
+    scan_sandbox,
+    select_profile,
 )
 from .static_analysis import (
     StaticAnalysisError,
@@ -105,6 +116,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         application.state.static_manager = StaticAnalysisManager(
             current_settings
         )
+        application.state.sandbox_reset_manager = SandboxResetManager(
+            current_settings
+        )
         record_event(
             current_settings.database_path,
             "service_started",
@@ -113,6 +127,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         yield
         application.state.static_manager.shutdown()
         application.state.intake_manager.shutdown()
+        application.state.sandbox_reset_manager.shutdown()
         record_event(
             current_settings.database_path,
             "service_stopped",
@@ -283,6 +298,80 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def feature_list() -> FeatureListResponse:
         return FeatureListResponse(features=list(FEATURES))
 
+    @application.get(
+        "/api/v1/sandbox",
+        response_model=SandboxWorkspaceResponse,
+    )
+    def sandbox_status() -> SandboxWorkspaceResponse:
+        return SandboxWorkspaceResponse(
+            **sandbox_workspace(current_settings.database_path)
+        )
+
+    @application.post(
+        "/api/v1/sandbox/checks",
+        response_model=SandboxWorkspaceResponse,
+    )
+    def check_sandbox() -> SandboxWorkspaceResponse:
+        return SandboxWorkspaceResponse(**scan_sandbox(current_settings))
+
+    @application.post(
+        "/api/v1/sandbox/profiles/select",
+        response_model=SandboxWorkspaceResponse,
+    )
+    def approve_sandbox_profile(
+        payload: SandboxProfileSelectRequest,
+    ) -> SandboxWorkspaceResponse:
+        try:
+            select_profile(current_settings, payload.avd_name)
+            return SandboxWorkspaceResponse(**scan_sandbox(current_settings))
+        except SandboxProfileNotFoundError as error:
+            raise HTTPException(
+                status_code=404,
+                detail="The selected Android emulator profile was not found.",
+            ) from error
+        except SandboxError as error:
+            raise HTTPException(status_code=409, detail=str(error)) from error
+
+    @application.post(
+        "/api/v1/sandbox/reset",
+        response_model=SandboxResetJobResponse,
+        status_code=202,
+    )
+    def reset_sandbox() -> SandboxResetJobResponse:
+        return SandboxResetJobResponse(
+            **application.state.sandbox_reset_manager.create()
+        )
+
+    @application.get(
+        "/api/v1/sandbox/reset/{job_id}",
+        response_model=SandboxResetJobResponse,
+    )
+    def sandbox_reset_status(job_id: str) -> SandboxResetJobResponse:
+        try:
+            return SandboxResetJobResponse(
+                **application.state.sandbox_reset_manager.get(job_id)
+            )
+        except KeyError as error:
+            raise HTTPException(
+                status_code=404,
+                detail="The sandbox reset job was not found.",
+            ) from error
+
+    @application.delete(
+        "/api/v1/sandbox/reset/{job_id}",
+        response_model=SandboxResetJobResponse,
+    )
+    def cancel_sandbox_reset(job_id: str) -> SandboxResetJobResponse:
+        try:
+            return SandboxResetJobResponse(
+                **application.state.sandbox_reset_manager.cancel(job_id)
+            )
+        except KeyError as error:
+            raise HTTPException(
+                status_code=404,
+                detail="The sandbox reset job was not found.",
+            ) from error
+
     @application.get("/api/v1/cases", response_model=CaseListResponse)
     def case_list(
         query: str | None = Query(default=None, max_length=200),
@@ -304,12 +393,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 page_size=page_size,
             ),
         )
+        current_sandbox = sandbox_workspace(current_settings.database_path)
         return CaseListResponse(
             items=items,
             total=total,
             page=page,
             page_size=page_size,
             counts=case_dashboard_counts(current_settings.database_path),
+            sandbox_state=current_sandbox["state"],
+            sandbox_installation_enabled=current_sandbox[
+                "installation_enabled"
+            ],
         )
 
     @application.get(
