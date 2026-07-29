@@ -10,7 +10,8 @@ import {
   RadioTower,
   RefreshCw,
   RotateCcw,
-  ScanSearch
+  ScanSearch,
+  UserRoundCheck
 } from "lucide-react";
 import { useCaseDetail } from "../hooks/useCases";
 import { CaseStatusLabel } from "./CaseStatus";
@@ -26,6 +27,7 @@ interface CaseWorkspaceProps {
   onReviewIndicators: (sampleId: string) => void;
   onOpenReports: (caseId: string) => void;
   onOpenDynamic: (sampleId: string) => void;
+  onOpenGuided: (sampleId: string) => void;
 }
 
 const DATE_FORMAT = new Intl.DateTimeFormat(undefined, {
@@ -42,7 +44,8 @@ export function CaseWorkspace({
   onReviewFindings,
   onReviewIndicators,
   onOpenReports,
-  onOpenDynamic
+  onOpenDynamic,
+  onOpenGuided
 }: CaseWorkspaceProps) {
   const detail = useCaseDetail(apiBaseUrl, caseId);
   const [busy, setBusy] = useState(false);
@@ -244,6 +247,15 @@ export function CaseWorkspace({
                           onClick={() => onOpenDynamic(sample.id)}
                         >
                           <MonitorPlay aria-hidden="true" />
+                        </button>
+                        <button
+                          className="table-icon-button"
+                          type="button"
+                          aria-label={`Guide ${sample.apk_filename} in sandbox`}
+                          title="Open guided dynamic session"
+                          onClick={() => onOpenGuided(sample.id)}
+                        >
+                          <UserRoundCheck aria-hidden="true" />
                         </button>
                         <button
                           className="table-icon-button"

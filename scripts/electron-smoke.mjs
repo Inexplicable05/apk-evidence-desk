@@ -795,10 +795,108 @@ try {
 
   await window.getByRole("button", { name: /^Guided Dynamic/ }).click();
   await window
-    .getByText("To be built in Phase 11: Guided Dynamic Run.")
+    .getByRole("heading", { name: "Guided sandbox session" })
+    .waitFor();
+  await window
+    .getByRole("heading", { name: "Never enter real credentials or case data" })
+    .waitFor();
+
+  const consentCheckbox = window.getByRole("checkbox");
+  const guidedStart = window.getByRole("button", {
+    name: "Start guided session"
+  });
+  if (!(await guidedStart.isDisabled())) {
+    throw new Error("Guided execution was enabled before consent and readiness.");
+  }
+  await consentCheckbox.check();
+  if (!(await guidedStart.isDisabled())) {
+    throw new Error("Consent bypassed the Phase 9 guided-execution gate.");
+  }
+
+  await window.setViewportSize({ width: 1280, height: 820 });
+  await window.screenshot({
+    path: path.join(artifactDirectory, "phase-11-guided-blocked.png")
+  });
+
+  const guidedMetrics = await window.evaluate(() => {
+    const workspace = document.querySelector(".guided-workspace");
+    return {
+      viewportWidth: document.documentElement.clientWidth,
+      documentWidth: document.documentElement.scrollWidth,
+      workspaceWidth: workspace?.clientWidth ?? 0,
+      workspaceScrollWidth: workspace?.scrollWidth ?? 0,
+      executionBlocked:
+        document.body.textContent?.includes("Guided execution blocked") ?? false,
+      credentialWarning:
+        document.body.textContent?.includes(
+          "Never enter real credentials or case data"
+        ) ?? false
+    };
+  });
+  if (
+    guidedMetrics.documentWidth > guidedMetrics.viewportWidth ||
+    guidedMetrics.workspaceScrollWidth > guidedMetrics.workspaceWidth ||
+    !guidedMetrics.executionBlocked ||
+    !guidedMetrics.credentialWarning
+  ) {
+    throw new Error(
+      `Guided session viewport or safety-state failure: ${JSON.stringify(guidedMetrics)}`
+    );
+  }
+
+  await window.setViewportSize({ width: 960, height: 640 });
+  await window
+    .getByRole("heading", { name: "Never enter real credentials or case data" })
+    .scrollIntoViewIfNeeded();
+  await window.screenshot({
+    path: path.join(artifactDirectory, "phase-11-guided-minimum.png")
+  });
+
+  const guidedRun = await window.evaluate(async (sampleId) => {
+    const backend = await window.apkAnalysis.getBackendState();
+    const [workspaceResponse, createResponse] = await Promise.all([
+      fetch(`${backend.apiBaseUrl}/api/v1/guided-sessions`),
+      fetch(
+        `${backend.apiBaseUrl}/api/v1/guided-sessions/samples/${sampleId}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ consented: true })
+        }
+      )
+    ]);
+    const workspace = await workspaceResponse.json();
+    if (
+      !workspaceResponse.ok ||
+      workspace.sandbox_state !== "blocked" ||
+      workspace.installation_enabled ||
+      workspace.summary.session_count !== 0 ||
+      createResponse.status !== 409
+    ) {
+      throw new Error(
+        "The Phase 11 API did not enforce consent and the sandbox execution gate."
+      );
+    }
+    return {
+      state: workspace.sandbox_state,
+      samples: workspace.summary.sample_count,
+      sessions: workspace.summary.session_count,
+      createStatus: createResponse.status
+    };
+  }, staticRun.sampleId);
+  const guidedConflictIndex = rendererErrors.findIndex((message) =>
+    message.includes("status of 409 (Conflict)")
+  );
+  if (guidedConflictIndex >= 0) {
+    rendererErrors.splice(guidedConflictIndex, 1);
+  }
+
+  await window.getByRole("button", { name: /^Evidence Graph/ }).click();
+  await window
+    .getByText("To be built in Phase 12: Evidence Graph and Correlation.")
     .waitFor();
   await window.screenshot({
-    path: path.join(artifactDirectory, "phase-10-future-feature-guard.png")
+    path: path.join(artifactDirectory, "phase-11-future-feature-guard.png")
   });
 
   const databasePath = path.join(
@@ -840,14 +938,17 @@ try {
           "artifacts/phase-09-repair-guidance.png",
           "artifacts/phase-10-dynamic-runs-blocked.png",
           "artifacts/phase-10-dynamic-runs-minimum.png",
-          "artifacts/phase-10-future-feature-guard.png"
+          "artifacts/phase-11-guided-blocked.png",
+          "artifacts/phase-11-guided-minimum.png",
+          "artifacts/phase-11-future-feature-guard.png"
         ],
         staticStatus: staticRun.status,
         findings: findingRun,
         indicators: indicatorRun,
         reports: reportRun,
         sandbox: sandboxRun,
-        dynamic: dynamicRun
+        dynamic: dynamicRun,
+        guided: guidedRun
       },
       null,
       2

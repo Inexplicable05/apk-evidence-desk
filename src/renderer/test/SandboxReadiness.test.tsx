@@ -171,6 +171,7 @@ function renderPage() {
       apiBaseUrl="http://127.0.0.1:8000"
       serviceError={null}
       onOpenRuns={vi.fn()}
+      onOpenGuided={vi.fn()}
     />
   );
 }

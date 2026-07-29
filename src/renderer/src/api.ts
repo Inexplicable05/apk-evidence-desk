@@ -4,6 +4,9 @@ import type {
   CaseStatus,
   DynamicRun,
   DynamicWorkspace,
+  GuidedActionInput,
+  GuidedSession,
+  GuidedWorkspace,
   FindingDisposition,
   FindingReview,
   FindingSampleListResponse,
@@ -461,5 +464,48 @@ export function cancelDynamicRun(
     apiBaseUrl,
     `/api/v1/dynamic-runs/${encodeURIComponent(runId)}`,
     { method: "DELETE" }
+  );
+}
+
+export function loadGuidedWorkspace(
+  apiBaseUrl: string,
+  signal?: AbortSignal
+): Promise<GuidedWorkspace> {
+  return requestJson<GuidedWorkspace>(
+    apiBaseUrl,
+    "/api/v1/guided-sessions",
+    { signal }
+  );
+}
+
+export function startGuidedSession(
+  apiBaseUrl: string,
+  sampleId: string,
+  consented: boolean
+): Promise<GuidedSession> {
+  return requestJson<GuidedSession>(
+    apiBaseUrl,
+    `/api/v1/guided-sessions/samples/${encodeURIComponent(sampleId)}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ consented })
+    }
+  );
+}
+
+export function sendGuidedAction(
+  apiBaseUrl: string,
+  sessionId: string,
+  input: GuidedActionInput
+): Promise<GuidedSession> {
+  return requestJson<GuidedSession>(
+    apiBaseUrl,
+    `/api/v1/guided-sessions/${encodeURIComponent(sessionId)}/actions`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input)
+    }
   );
 }

@@ -15,6 +15,7 @@ import {
   RotateCcw,
   ShieldCheck,
   Square,
+  UserRoundCheck,
   Workflow
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -35,6 +36,7 @@ interface DynamicRunsWorkspaceProps {
   serviceError: string | null;
   initialSampleId: string | null;
   onOpenReadiness: () => void;
+  onOpenGuided: () => void;
   onSelectSample: (sampleId: string) => void;
 }
 
@@ -99,6 +101,7 @@ export function DynamicRunsWorkspace({
   serviceError,
   initialSampleId,
   onOpenReadiness,
+  onOpenGuided,
   onSelectSample
 }: DynamicRunsWorkspaceProps) {
   const [workspace, setWorkspace] = useState<DynamicWorkspace | null>(null);
@@ -226,6 +229,10 @@ export function DynamicRunsWorkspace({
         <button type="button" role="tab" aria-selected="true">
           <MonitorPlay aria-hidden="true" />
           Automated runs
+        </button>
+        <button type="button" role="tab" aria-selected="false" onClick={onOpenGuided}>
+          <UserRoundCheck aria-hidden="true" />
+          Guided session
         </button>
       </div>
 

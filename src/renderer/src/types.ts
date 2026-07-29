@@ -849,6 +849,140 @@ export interface DynamicWorkspace {
   };
 }
 
+export type GuidedSessionStatus =
+  | "waiting"
+  | "starting"
+  | "active"
+  | "paused"
+  | "stopping"
+  | "stopped"
+  | "timed_out"
+  | "emergency_stopped"
+  | "partial"
+  | "failed";
+
+export interface GuidedAction {
+  id: string;
+  action_type: string;
+  detail: Record<string, unknown>;
+  synthetic_value_key: string | null;
+  result_status: "queued" | "completed" | "rejected" | "failed";
+  result_detail: string | null;
+  occurred_at: string;
+  completed_at: string | null;
+}
+
+export interface GuidedEvent {
+  id: string;
+  event_type: string;
+  category: string;
+  source: string;
+  confidence: "low" | "medium" | "high";
+  claim_label: "Observed in guided sandbox";
+  detail: Record<string, unknown>;
+  observed_at: string;
+}
+
+export interface GuidedArtifact
+  extends Omit<DynamicArtifact, "claim_label"> {
+  claim_label: "Observed in guided sandbox";
+}
+
+export interface GuidedBookmark {
+  id: string;
+  action_id: string;
+  artifact_id: string;
+  title: string;
+  note: string | null;
+  created_at: string;
+}
+
+export interface GuidedSession {
+  id: string;
+  sample_id: string;
+  status: GuidedSessionStatus;
+  progress: number;
+  message: string;
+  package_name: string;
+  launcher_activity: string | null;
+  session_timeout_seconds: number;
+  synthetic_profile: {
+    label: string;
+    values: Record<string, string>;
+    contact: Record<string, string>;
+    message: Record<string, string>;
+    file: Record<string, string>;
+    location: {
+      label: string;
+      latitude: number;
+      longitude: number;
+    };
+  };
+  consented_at: string;
+  cleanup_status: "pending" | "restoring" | "restored" | "failed";
+  error_code: string | null;
+  error_message: string | null;
+  summary: Record<string, unknown> | null;
+  frame_available: boolean;
+  created_at: string;
+  started_at: string | null;
+  completed_at: string | null;
+  actions: GuidedAction[];
+  events: GuidedEvent[];
+  artifacts: GuidedArtifact[];
+  bookmarks: GuidedBookmark[];
+}
+
+export interface GuidedSample {
+  sample_id: string;
+  case_id: string;
+  case_number: string;
+  case_title: string;
+  apk_filename: string;
+  sha256: string;
+  static_status: AnalysisStepStatus;
+  dynamic_status: AnalysisStepStatus;
+  sessions: GuidedSession[];
+}
+
+export interface GuidedWorkspace {
+  sandbox_state: SandboxState;
+  installation_enabled: boolean;
+  samples: GuidedSample[];
+  summary: {
+    sample_count: number;
+    session_count: number;
+    active_count: number;
+    action_count: number;
+    bookmark_count: number;
+  };
+}
+
+export interface GuidedActionInput {
+  action_type:
+    | "tap"
+    | "swipe"
+    | "back"
+    | "home"
+    | "synthetic_text"
+    | "pause"
+    | "resume"
+    | "bookmark"
+    | "note"
+    | "stop"
+    | "emergency_stop";
+  x?: number;
+  y?: number;
+  start_x?: number;
+  start_y?: number;
+  end_x?: number;
+  end_y?: number;
+  duration_ms?: number;
+  synthetic_value_key?: string;
+  title?: string;
+  note?: string;
+}
+
 export interface ElectronBridge {
   getBackendState: () => Promise<BackendState>;
   restartBackend: () => Promise<BackendState>;

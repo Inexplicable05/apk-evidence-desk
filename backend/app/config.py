@@ -24,6 +24,8 @@ class Settings:
     dynamic_boot_timeout_seconds: int = 180
     dynamic_max_artifact_bytes: int = 512 * 1024 * 1024
     dynamic_screen_record_seconds: int = 30
+    guided_session_timeout_seconds: int = 300
+    guided_frame_interval_seconds: float = 1.0
 
     def __post_init__(self) -> None:
         if self.sandbox_directory is None:

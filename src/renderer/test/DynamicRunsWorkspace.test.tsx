@@ -113,6 +113,7 @@ function renderPage() {
       serviceError={null}
       initialSampleId="sample-1"
       onOpenReadiness={vi.fn()}
+      onOpenGuided={vi.fn()}
       onSelectSample={vi.fn()}
     />
   );
