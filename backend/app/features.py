@@ -47,7 +47,7 @@ FEATURES = (
         "route": "/indicators",
         "phase": 7,
         "phase_name": "Indicators and Attribution Leads",
-        "available": False,
+        "available": True,
     },
     {
         "id": "reports",

@@ -492,6 +492,120 @@ export interface FindingSampleListResponse {
   samples: FindingSample[];
 }
 
+export type IndicatorType =
+  | "hash"
+  | "domain"
+  | "ip_address"
+  | "url"
+  | "certificate"
+  | "email"
+  | "phone"
+  | "account"
+  | "payment_id"
+  | "cryptocurrency_wallet"
+  | "network_port"
+  | "secret";
+export type LeadCategory =
+  | "infrastructure"
+  | "developer"
+  | "communication"
+  | "financial"
+  | "campaign";
+export type IndicatorValidationStatus =
+  | "valid"
+  | "malformed"
+  | "private"
+  | "placeholder"
+  | "third_party_sdk";
+export type IndicatorDisposition =
+  | "unreviewed"
+  | "relevant"
+  | "not_relevant"
+  | "false_positive"
+  | "needs_expert"
+  | "referred";
+
+export interface IndicatorRelatedFinding {
+  id: string;
+  sample_id: string;
+  title: string;
+  severity: FindingSeverity;
+}
+
+export interface IndicatorObservation {
+  id: string;
+  evidence_id: string;
+  sample_id: string;
+  case_id: string;
+  case_number: string;
+  case_title: string;
+  case_status: CaseStatus;
+  apk_filename: string;
+  job_id: string;
+  source_artifact_id: string;
+  artifact_type: string;
+  artifact_sha256: string;
+  claim_label: string;
+  tool_name: string;
+  tool_version: string;
+  source_paths: string[];
+  occurrence_count: number;
+  observed_at: string;
+  related_findings: IndicatorRelatedFinding[];
+}
+
+export interface IndicatorReview {
+  case_id: string;
+  case_number: string;
+  disposition: IndicatorDisposition;
+  note: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  updated_at: string | null;
+}
+
+export interface IndicatorRecord {
+  id: string;
+  indicator_type: IndicatorType;
+  display_value: string;
+  sensitive: boolean;
+  value_fingerprint: string | null;
+  lead_category: LeadCategory;
+  validation_status: IndicatorValidationStatus;
+  confidence: FindingConfidence;
+  first_observed_at: string;
+  last_observed_at: string;
+  sample_count: number;
+  case_count: number;
+  external_identity_status:
+    | "requires_legal_process"
+    | "not_applicable";
+  attribution_statement: string;
+  observations: IndicatorObservation[];
+  reviews: IndicatorReview[];
+}
+
+export interface IndicatorSample {
+  sample_id: string;
+  case_id: string;
+  case_number: string;
+  case_title: string;
+  case_status: CaseStatus;
+  apk_filename: string;
+  indicator_count: number;
+}
+
+export interface IndicatorWorkspace {
+  indicators: IndicatorRecord[];
+  samples: IndicatorSample[];
+  summary: {
+    indicator_count: number;
+    needs_review_count: number;
+    correlated_count: number;
+    flagged_count: number;
+  };
+}
+
 export interface ElectronBridge {
   getBackendState: () => Promise<BackendState>;
   restartBackend: () => Promise<BackendState>;

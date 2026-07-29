@@ -42,6 +42,12 @@ from .intake import (
     IntakeRequest,
     recover_stale_intakes,
 )
+from .indicators import (
+    IndicatorNotFoundError,
+    IndicatorReviewError,
+    list_indicators,
+    review_indicator,
+)
 from .schemas import (
     AuditEventRequest,
     AuditEventResponse,
@@ -52,6 +58,9 @@ from .schemas import (
     FindingReviewResponse,
     FindingSampleListResponse,
     HealthResponse,
+    IndicatorReviewRequest,
+    IndicatorReviewResponse,
+    IndicatorWorkspaceResponse,
     IntakeCreateRequest,
     IntakeJobResponse,
     IntakeResultResponse,
@@ -400,6 +409,41 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 detail="The current finding was not found.",
             ) from error
         except FindingReviewError as error:
+            raise HTTPException(status_code=409, detail=str(error)) from error
+
+    @application.get(
+        "/api/v1/indicators",
+        response_model=IndicatorWorkspaceResponse,
+    )
+    def indicator_workspace() -> IndicatorWorkspaceResponse:
+        return IndicatorWorkspaceResponse(
+            **list_indicators(current_settings.database_path)
+        )
+
+    @application.post(
+        "/api/v1/indicators/{indicator_id}/review",
+        response_model=IndicatorReviewResponse,
+    )
+    def update_indicator_review(
+        indicator_id: str,
+        payload: IndicatorReviewRequest,
+    ) -> IndicatorReviewResponse:
+        try:
+            return IndicatorReviewResponse(
+                **review_indicator(
+                    current_settings.database_path,
+                    indicator_id,
+                    payload.case_id,
+                    payload.disposition,
+                    payload.note,
+                )
+            )
+        except IndicatorNotFoundError as error:
+            raise HTTPException(
+                status_code=404,
+                detail="The indicator was not found in the selected case.",
+            ) from error
+        except IndicatorReviewError as error:
             raise HTTPException(status_code=409, detail=str(error)) from error
 
     def intake_response(job: IntakeJob) -> IntakeJobResponse:

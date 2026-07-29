@@ -313,3 +313,122 @@ class FindingSampleListResponse(BaseModel):
 class FindingReviewRequest(BaseModel):
     disposition: FindingDisposition
     note: str | None = Field(default=None, max_length=2_000)
+
+
+IndicatorType = Literal[
+    "hash",
+    "domain",
+    "ip_address",
+    "url",
+    "certificate",
+    "email",
+    "phone",
+    "account",
+    "payment_id",
+    "cryptocurrency_wallet",
+    "network_port",
+    "secret",
+]
+LeadCategory = Literal[
+    "infrastructure", "developer", "communication", "financial", "campaign"
+]
+IndicatorValidationStatus = Literal[
+    "valid", "malformed", "private", "placeholder", "third_party_sdk"
+]
+IndicatorDisposition = Literal[
+    "unreviewed",
+    "relevant",
+    "not_relevant",
+    "false_positive",
+    "needs_expert",
+    "referred",
+]
+
+
+class IndicatorRelatedFindingResponse(BaseModel):
+    id: str
+    sample_id: str
+    title: str
+    severity: FindingSeverity
+
+
+class IndicatorObservationResponse(BaseModel):
+    id: str
+    evidence_id: str
+    sample_id: str
+    case_id: str
+    case_number: str
+    case_title: str
+    case_status: CaseStatus
+    apk_filename: str
+    job_id: str
+    source_artifact_id: str
+    artifact_type: str
+    artifact_sha256: str
+    claim_label: str
+    tool_name: str
+    tool_version: str
+    source_paths: list[str]
+    occurrence_count: int = Field(ge=1)
+    observed_at: datetime
+    related_findings: list[IndicatorRelatedFindingResponse]
+
+
+class IndicatorReviewResponse(BaseModel):
+    case_id: str
+    case_number: str
+    disposition: IndicatorDisposition
+    note: str | None
+    reviewed_by: str | None
+    reviewed_at: datetime | None
+    updated_at: datetime | None
+
+
+class IndicatorResponse(BaseModel):
+    id: str
+    indicator_type: IndicatorType
+    display_value: str
+    sensitive: bool
+    value_fingerprint: str | None
+    lead_category: LeadCategory
+    validation_status: IndicatorValidationStatus
+    confidence: FindingConfidence
+    first_observed_at: datetime
+    last_observed_at: datetime
+    sample_count: int = Field(ge=1)
+    case_count: int = Field(ge=1)
+    external_identity_status: Literal[
+        "requires_legal_process", "not_applicable"
+    ]
+    attribution_statement: str
+    observations: list[IndicatorObservationResponse]
+    reviews: list[IndicatorReviewResponse]
+
+
+class IndicatorSampleResponse(BaseModel):
+    sample_id: str
+    case_id: str
+    case_number: str
+    case_title: str
+    case_status: CaseStatus
+    apk_filename: str
+    indicator_count: int = Field(ge=0)
+
+
+class IndicatorSummaryResponse(BaseModel):
+    indicator_count: int = Field(ge=0)
+    needs_review_count: int = Field(ge=0)
+    correlated_count: int = Field(ge=0)
+    flagged_count: int = Field(ge=0)
+
+
+class IndicatorWorkspaceResponse(BaseModel):
+    indicators: list[IndicatorResponse]
+    samples: list[IndicatorSampleResponse]
+    summary: IndicatorSummaryResponse
+
+
+class IndicatorReviewRequest(BaseModel):
+    case_id: str = Field(min_length=1, max_length=100)
+    disposition: IndicatorDisposition
+    note: str | None = Field(default=None, max_length=2_000)

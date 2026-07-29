@@ -465,6 +465,124 @@ def _migration_006(connection: sqlite3.Connection) -> None:
     )
 
 
+def _migration_007(connection: sqlite3.Connection) -> None:
+    connection.execute(
+        """
+        CREATE TABLE indicator_entities (
+            id TEXT PRIMARY KEY,
+            canonical_key TEXT NOT NULL UNIQUE,
+            indicator_type TEXT NOT NULL,
+            display_value TEXT NOT NULL,
+            normalized_value TEXT NOT NULL,
+            value_fingerprint TEXT,
+            sensitive INTEGER NOT NULL DEFAULT 0
+                CHECK (sensitive IN (0, 1)),
+            lead_category TEXT NOT NULL
+                CHECK (
+                    lead_category IN (
+                        'infrastructure', 'developer', 'communication',
+                        'financial', 'campaign'
+                    )
+                ),
+            validation_status TEXT NOT NULL
+                CHECK (
+                    validation_status IN (
+                        'valid', 'malformed', 'private', 'placeholder',
+                        'third_party_sdk'
+                    )
+                ),
+            confidence TEXT NOT NULL
+                CHECK (confidence IN ('low', 'medium', 'high')),
+            first_observed_at TEXT NOT NULL,
+            last_observed_at TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE TABLE indicator_observations (
+            id TEXT PRIMARY KEY,
+            indicator_id TEXT NOT NULL,
+            evidence_id TEXT NOT NULL UNIQUE,
+            sample_id TEXT NOT NULL,
+            case_id TEXT NOT NULL,
+            job_id TEXT NOT NULL,
+            source_artifact_id TEXT NOT NULL,
+            claim_label TEXT NOT NULL,
+            tool_name TEXT NOT NULL,
+            tool_version TEXT NOT NULL,
+            source_paths_json TEXT NOT NULL,
+            occurrence_count INTEGER NOT NULL DEFAULT 1
+                CHECK (occurrence_count > 0),
+            observed_at TEXT NOT NULL,
+            is_current INTEGER NOT NULL DEFAULT 1
+                CHECK (is_current IN (0, 1)),
+            FOREIGN KEY (indicator_id)
+                REFERENCES indicator_entities (id) ON DELETE RESTRICT,
+            FOREIGN KEY (evidence_id)
+                REFERENCES static_evidence (id) ON DELETE RESTRICT,
+            FOREIGN KEY (sample_id)
+                REFERENCES samples (id) ON DELETE RESTRICT,
+            FOREIGN KEY (case_id)
+                REFERENCES cases (id) ON DELETE RESTRICT,
+            FOREIGN KEY (job_id)
+                REFERENCES static_analysis_jobs (id) ON DELETE RESTRICT,
+            FOREIGN KEY (source_artifact_id)
+                REFERENCES analysis_artifacts (id) ON DELETE RESTRICT
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE TABLE indicator_reviews (
+            id TEXT PRIMARY KEY,
+            indicator_id TEXT NOT NULL,
+            case_id TEXT NOT NULL,
+            disposition TEXT NOT NULL
+                CHECK (
+                    disposition IN (
+                        'unreviewed', 'relevant', 'not_relevant',
+                        'false_positive', 'needs_expert', 'referred'
+                    )
+                ),
+            note TEXT,
+            reviewed_by TEXT NOT NULL,
+            reviewed_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            FOREIGN KEY (indicator_id)
+                REFERENCES indicator_entities (id) ON DELETE RESTRICT,
+            FOREIGN KEY (case_id)
+                REFERENCES cases (id) ON DELETE RESTRICT,
+            UNIQUE (indicator_id, case_id)
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE INDEX idx_indicator_entities_group
+        ON indicator_entities (
+            lead_category, indicator_type, validation_status
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE INDEX idx_indicator_observations_current
+        ON indicator_observations (
+            indicator_id, is_current, case_id, sample_id
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE INDEX idx_indicator_reviews_case
+        ON indicator_reviews (case_id, disposition, updated_at DESC)
+        """
+    )
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     (1, "create_audit_log", _migration_001),
     (2, "create_cases_and_samples", _migration_002),
@@ -472,6 +590,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     (4, "add_core_static_analysis", _migration_004),
     (5, "expand_advanced_static_evidence", _migration_005),
     (6, "add_findings_and_risk_review", _migration_006),
+    (7, "add_indicators_and_attribution_leads", _migration_007),
 )
 
 

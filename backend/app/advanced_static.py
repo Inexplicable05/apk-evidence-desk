@@ -197,6 +197,11 @@ BITCOIN_PATTERN = re.compile(
     r"(?<![a-zA-Z0-9])(?:bc1[a-zA-HJ-NP-Z0-9]{25,62}|"
     r"[13][a-km-zA-HJ-NP-Z1-9]{25,34})(?![a-zA-Z0-9])"
 )
+HASH_PATTERN = re.compile(
+    r"(?<![0-9a-f])(?:[0-9a-f]{64}|[0-9a-f]{40}|[0-9a-f]{32})(?![0-9a-f])",
+    re.IGNORECASE,
+)
+PHONE_PATTERN = re.compile(r"(?<!\d)\+[1-9](?:[\s().-]*\d){7,14}(?!\d)")
 SECRET_PATTERNS = (
     ("AWS access key", re.compile(r"(?<![A-Z0-9])AKIA[A-Z0-9]{16}(?![A-Z0-9])")),
     ("Google API key", re.compile(r"AIza[0-9A-Za-z_-]{35}")),
@@ -618,6 +623,10 @@ def extract_indicators(
             _add_indicator(indicators, "Cryptocurrency wallet", candidate, source)
         for candidate in BITCOIN_PATTERN.findall(value):
             _add_indicator(indicators, "Cryptocurrency wallet", candidate, source)
+        for candidate in HASH_PATTERN.findall(value):
+            _add_indicator(indicators, "Hash", candidate.lower(), source)
+        for candidate in PHONE_PATTERN.findall(value):
+            _add_indicator(indicators, "Phone", candidate, source)
         for label, pattern in SECRET_PATTERNS:
             for candidate in pattern.findall(value):
                 secret = candidate if isinstance(candidate, str) else candidate[0]
