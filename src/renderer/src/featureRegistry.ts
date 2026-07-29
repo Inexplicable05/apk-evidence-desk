@@ -23,7 +23,7 @@ export const features: Feature[] = [
     route: "/new-case",
     phase: 3,
     phaseName: "Case Creation and APK Intake",
-    available: false
+    available: true
   },
   {
     id: "static-analysis",

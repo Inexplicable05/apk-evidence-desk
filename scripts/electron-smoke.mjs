@@ -102,12 +102,38 @@ try {
     .getByRole("button", { name: "New case", exact: true })
     .click();
   await window
-    .getByText(
-      "To be built in Phase 03: Case Creation and APK Intake."
-    )
+    .getByRole("heading", { name: "New case" })
     .waitFor();
   await window.screenshot({
-    path: path.join(artifactDirectory, "phase-02-future-feature-guard.png")
+    path: path.join(artifactDirectory, "phase-03-apk-intake.png")
+  });
+
+  const intakeMetrics = await window.evaluate(() => ({
+    viewportWidth: document.documentElement.clientWidth,
+    documentWidth: document.documentElement.scrollWidth,
+    hasApkPicker: Boolean(
+      [...document.querySelectorAll("button")].find(
+        (button) => button.textContent?.trim() === "Select APK"
+      )
+    )
+  }));
+  if (
+    intakeMetrics.documentWidth > intakeMetrics.viewportWidth ||
+    !intakeMetrics.hasApkPicker
+  ) {
+    throw new Error(
+      `APK intake viewport failure: ${JSON.stringify(intakeMetrics)}`
+    );
+  }
+
+  await window
+    .getByRole("button", { name: /^Static Analysis/ })
+    .click();
+  await window
+    .getByText("To be built in Phase 04: Core Static Analysis.")
+    .waitFor();
+  await window.screenshot({
+    path: path.join(artifactDirectory, "phase-03-future-feature-guard.png")
   });
 
   const databasePath = path.join(
@@ -133,7 +159,8 @@ try {
           "artifacts/phase-01-system-overview.png",
           "artifacts/phase-02-cases-empty.png",
           "artifacts/phase-02-cases-minimum-viewport.png",
-          "artifacts/phase-02-future-feature-guard.png"
+          "artifacts/phase-03-apk-intake.png",
+          "artifacts/phase-03-future-feature-guard.png"
         ]
       },
       null,

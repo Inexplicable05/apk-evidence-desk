@@ -1,32 +1,35 @@
 # Phase 03 - Case Creation And APK Intake
 
+## Status
+
+Complete.
+
 ## Goal
 
 Create a case, accept an APK safely, and preserve the original evidence before analysis.
 
 ## Approach
 
-Implement the intake interaction and validation states first. Then stream the selected file into a case evidence folder, calculate hashes, validate the APK container, and commit case/sample records atomically.
+Use Electron to select local evidence without opening it. A background FastAPI job copies files into staged evidence storage, calculates hashes, validates the APK container, verifies preserved copies, and commits the case only after every check succeeds.
 
 ## Tools
 
-- Electron file APIs
-- FastAPI streaming upload
-- Python hashing and ZIP inspection
+- Electron native file dialogs
+- FastAPI background intake jobs
+- Python `hashlib` and `zipfile`
 - SQLite and local evidence storage
-- Androguard or Apktool for basic APK validation
 
 ## Feature Checklist
 
-- [ ] Capture required case and evidence-source metadata
-- [ ] Select one APK without executing it
-- [ ] Validate extension, MIME/container structure, size, and readability
-- [ ] Calculate MD5, SHA-1, and primary SHA-256
-- [ ] Preserve an unchanged original in the case evidence folder
-- [ ] Attach supporting case evidence with its own hash, source, and collection time
-- [ ] Detect an existing sample by SHA-256
-- [ ] Record intake time, source path, operator, and time zone
-- [ ] Recover or cleanly roll back interrupted intake
+- [x] Capture required case and evidence-source metadata
+- [x] Select one APK without executing it
+- [x] Validate extension, ZIP/APK structure, size, and readability
+- [x] Calculate MD5, SHA-1, and primary SHA-256
+- [x] Preserve an unchanged original in the case evidence folder
+- [x] Attach supporting case evidence with its own hash, source, and collection time
+- [x] Detect an existing sample by SHA-256
+- [x] Record intake time, source path, operator, and time zone
+- [x] Recover or cleanly roll back interrupted intake
 
 ## Connections
 
@@ -52,4 +55,4 @@ Implement the intake interaction and validation states first. Then stream the se
 
 ## Completion Gate
 
-A valid APK produces one traceable sample record and one hash-verified, unchanged evidence copy.
+A valid APK produces one traceable sample record and one independently hash-verified evidence copy. Automated tests cover valid intake, supporting evidence, malformed files, duplicate hashes, cancellation cleanup, migrations, API jobs, and renderer states.

@@ -11,6 +11,9 @@ class Settings:
     database_path: Path
     evidence_directory: Path
     service_version: str = "0.1.0"
+    max_apk_bytes: int = 500 * 1024 * 1024
+    max_attachment_bytes: int = 100 * 1024 * 1024
+    max_total_intake_bytes: int = 1024 * 1024 * 1024
 
     @classmethod
     def from_environment(cls) -> "Settings":

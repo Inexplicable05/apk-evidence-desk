@@ -50,9 +50,7 @@ describe("CaseWorkspace", () => {
     ).toBeVisible();
     expect(screen.getByText("CYBER-2026-001")).toBeVisible();
     expect(
-      screen.getByText(
-        "To be built in Phase 03: Case Creation and APK Intake."
-      )
+      screen.getByText("No APK evidence is associated with this case.")
     ).toBeVisible();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });

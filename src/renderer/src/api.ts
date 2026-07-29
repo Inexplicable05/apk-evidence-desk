@@ -3,6 +3,8 @@ import type {
   CaseListResponse,
   CaseStatus,
   HealthResponse,
+  IntakeCreateInput,
+  IntakeJob,
   OverallAnalysisStatus,
   ReadinessResponse
 } from "./types";
@@ -147,4 +149,36 @@ export async function recordAuditEvent(
   if (!response.ok) {
     throw new ApiError("The audit event could not be recorded.", response.status);
   }
+}
+
+export function startIntake(
+  apiBaseUrl: string,
+  input: IntakeCreateInput
+): Promise<IntakeJob> {
+  return requestJson<IntakeJob>(apiBaseUrl, "/api/v1/intakes", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input)
+  });
+}
+
+export function getIntake(
+  apiBaseUrl: string,
+  jobId: string
+): Promise<IntakeJob> {
+  return requestJson<IntakeJob>(
+    apiBaseUrl,
+    `/api/v1/intakes/${encodeURIComponent(jobId)}`
+  );
+}
+
+export function cancelIntake(
+  apiBaseUrl: string,
+  jobId: string
+): Promise<IntakeJob> {
+  return requestJson<IntakeJob>(
+    apiBaseUrl,
+    `/api/v1/intakes/${encodeURIComponent(jobId)}`,
+    { method: "DELETE" }
+  );
 }

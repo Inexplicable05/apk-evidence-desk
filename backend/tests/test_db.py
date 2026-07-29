@@ -11,14 +11,14 @@ from backend.app.db import MIGRATIONS, connect, run_migrations
 def test_migrations_are_idempotent(tmp_path: Path) -> None:
     database_path = tmp_path / "test.sqlite3"
 
-    assert run_migrations(database_path) == 2
-    assert run_migrations(database_path) == 2
+    assert run_migrations(database_path) == 3
+    assert run_migrations(database_path) == 3
 
     with connect(database_path) as connection:
         count = connection.execute(
             "SELECT COUNT(*) AS count FROM schema_migrations"
         ).fetchone()["count"]
-        assert count == 2
+        assert count == 3
 
 
 def test_failed_migration_is_not_recorded(tmp_path: Path) -> None:
@@ -51,7 +51,7 @@ def test_partially_migrated_database_advances_safely(tmp_path: Path) -> None:
     database_path = tmp_path / "partial.sqlite3"
 
     assert run_migrations(database_path, MIGRATIONS[:1]) == 1
-    assert run_migrations(database_path) == 2
+    assert run_migrations(database_path) == 3
 
     with connect(database_path) as connection:
         tables = {
@@ -59,9 +59,18 @@ def test_partially_migrated_database_advances_safely(tmp_path: Path) -> None:
             for row in connection.execute(
                 """
                 SELECT name FROM sqlite_master
-                WHERE type = 'table' AND name IN ('audit_log', 'cases', 'samples')
+                WHERE type = 'table' AND name IN (
+                    'audit_log', 'cases', 'samples',
+                    'supporting_evidence', 'chain_of_custody'
+                )
                 """
             ).fetchall()
         }
 
-    assert tables == {"audit_log", "cases", "samples"}
+    assert tables == {
+        "audit_log",
+        "cases",
+        "samples",
+        "supporting_evidence",
+        "chain_of_custody",
+    }
