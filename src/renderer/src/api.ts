@@ -7,6 +7,10 @@ import type {
   GuidedActionInput,
   GuidedSession,
   GuidedWorkspace,
+  GraphFilters,
+  GraphRelationshipReview,
+  GraphReviewDisposition,
+  GraphWorkspace,
   FindingDisposition,
   FindingReview,
   FindingSampleListResponse,
@@ -506,6 +510,56 @@ export function sendGuidedAction(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(input)
+    }
+  );
+}
+
+export function loadEvidenceGraph(
+  apiBaseUrl: string,
+  filters: GraphFilters,
+  signal?: AbortSignal
+): Promise<GraphWorkspace> {
+  const query = new URLSearchParams();
+  if (filters.caseId) query.set("case_id", filters.caseId);
+  if (filters.source !== "all") query.set("source", filters.source);
+  if (filters.confidence !== "all") {
+    query.set("confidence", filters.confidence);
+  }
+  if (filters.observedFrom) {
+    query.set("observed_from", new Date(filters.observedFrom).toISOString());
+  }
+  if (filters.observedTo) {
+    const end = new Date(filters.observedTo);
+    end.setHours(23, 59, 59, 999);
+    query.set("observed_to", end.toISOString());
+  }
+  query.set("include_archived", String(filters.includeArchived));
+  query.set("include_suppressed", String(filters.includeSuppressed));
+  return requestJson<GraphWorkspace>(
+    apiBaseUrl,
+    `/api/v1/evidence-graph?${query.toString()}`,
+    { signal }
+  );
+}
+
+export function saveGraphRelationshipReview(
+  apiBaseUrl: string,
+  relationshipId: string,
+  caseId: string,
+  disposition: GraphReviewDisposition,
+  note: string | null
+): Promise<GraphRelationshipReview> {
+  return requestJson<GraphRelationshipReview>(
+    apiBaseUrl,
+    `/api/v1/evidence-graph/relationships/${encodeURIComponent(relationshipId)}/review`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        case_id: caseId,
+        disposition,
+        note
+      })
     }
   );
 }

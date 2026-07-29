@@ -12,19 +12,19 @@ Create graph relationships from existing normalized evidence. Start with SQLite-
 
 - SQLite relationship tables and recursive queries
 - FastAPI graph service
-- React graph visualization library
+- React Flow (`@xyflow/react`)
 - Optional Neo4j or another graph database later
 
 ## Feature Checklist
 
-- [ ] Create nodes for cases, samples, certificates, indicators, findings, and evidence
-- [ ] Create typed, directional, source-linked relationships
-- [ ] Correlate same hash, certificate, package, domain, IP, account, and payment lead
-- [ ] Filter by evidence source, confidence, case, and time
-- [ ] Open the underlying finding or artifact from a relationship
-- [ ] Distinguish observed links from inferred correlations
-- [ ] Support manual review notes without altering source evidence
-- [ ] Exclude redacted values from unauthorized graph output
+- [x] Create nodes for cases, samples, certificates, indicators, findings, and evidence
+- [x] Create typed, directional, source-linked relationships
+- [x] Correlate same hash, certificate, package, domain, IP, account, and payment lead
+- [x] Filter by evidence source, confidence, case, and time
+- [x] Open the underlying finding or artifact from a relationship
+- [x] Distinguish observed links from inferred correlations
+- [x] Support manual review notes without altering source evidence
+- [x] Exclude redacted values from unauthorized graph output
 
 ## Connections
 
@@ -51,3 +51,18 @@ Create graph relationships from existing normalized evidence. Start with SQLite-
 ## Completion Gate
 
 Every visual relationship is reproducible from stored evidence and never presents correlation alone as identity proof.
+
+## Implementation Status
+
+Complete. Deterministic graph nodes and directional relationships are
+materialized in SQLite with separate provenance and review tables. The graph
+combines case intake, current static evidence, findings, normalized indicators,
+automated runtime records, and guided runtime records. Cross-sample matches are
+labelled `inferred`; direct evidence links are labelled `observed`.
+
+Third-party SDK, malformed, private, placeholder, and high-degree common
+infrastructure correlations are suppressed by default but remain auditable.
+Sensitive indicator values are represented only by a redacted label and stable
+fingerprint identity. Officer notes are case-scoped records and never modify
+the source evidence. Correlation summaries are included in report snapshot
+schema `1.1.0`.

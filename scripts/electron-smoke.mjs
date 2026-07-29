@@ -891,12 +891,180 @@ try {
     rendererErrors.splice(guidedConflictIndex, 1);
   }
 
+  const correlationFixturePath = path.join(
+    smokeDataDirectory,
+    "phase-12-correlation-fixture.apk"
+  );
+  await copyFile(fixturePath, correlationFixturePath);
+  const correlationFixtureUpdate = spawnSync(
+    pythonPath,
+    [
+      "-c",
+      [
+        "import sys, zipfile",
+        "with zipfile.ZipFile(sys.argv[1], 'a') as archive:",
+        "    archive.writestr(",
+        "        'assets/phase-12-distinct-sample.txt',",
+        "        'Independent evidence copy for correlation validation.\\n',",
+        "    )"
+      ].join("\n"),
+      correlationFixturePath
+    ],
+    { encoding: "utf8" }
+  );
+  if (correlationFixtureUpdate.status !== 0) {
+    throw new Error(
+      `Could not prepare the Phase 12 fixture: ${correlationFixtureUpdate.stderr}`
+    );
+  }
+  const correlationSample = await window.evaluate(async (apkPath) => {
+    const backend = await window.apkAnalysis.getBackendState();
+    const intakeResponse = await fetch(`${backend.apiBaseUrl}/api/v1/intakes`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        case_number: "SMOKE-PHASE-12",
+        title: "Cross-case correlation smoke test",
+        officer_name: "Automated verification",
+        agency_unit: null,
+        source_description: "Independent APK evidence with a shared indicator.",
+        case_notes: null,
+        legal_authorization: null,
+        collection_timezone: "UTC",
+        apk_path: apkPath,
+        attachments: []
+      })
+    });
+    let intake = await intakeResponse.json();
+    for (let attempt = 0; attempt < 200; attempt += 1) {
+      if (["completed", "failed", "cancelled", "duplicate"].includes(intake.status)) {
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      intake = await fetch(
+        `${backend.apiBaseUrl}/api/v1/intakes/${intake.id}`
+      ).then((response) => response.json());
+    }
+    if (intake.status !== "completed") {
+      throw new Error(
+        `Phase 12 correlation intake failed: ${JSON.stringify(intake)}`
+      );
+    }
+    const staticResponse = await fetch(
+      `${backend.apiBaseUrl}/api/v1/static-analysis/samples/${intake.result.sample_id}/jobs`,
+      { method: "POST" }
+    );
+    let staticJob = await staticResponse.json();
+    for (let attempt = 0; attempt < 400; attempt += 1) {
+      if (["partial", "completed", "failed", "cancelled"].includes(staticJob.status)) {
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      staticJob = await fetch(
+        `${backend.apiBaseUrl}/api/v1/static-analysis/jobs/${staticJob.id}`
+      ).then((response) => response.json());
+    }
+    if (!["partial", "completed"].includes(staticJob.status)) {
+      throw new Error(
+        `Phase 12 correlation analysis failed: ${JSON.stringify(staticJob)}`
+      );
+    }
+    return {
+      caseId: intake.result.case_id,
+      sampleId: intake.result.sample_id,
+      staticStatus: staticJob.status
+    };
+  }, correlationFixturePath);
+
   await window.getByRole("button", { name: /^Evidence Graph/ }).click();
   await window
-    .getByText("To be built in Phase 12: Evidence Graph and Correlation.")
+    .getByRole("heading", { name: "Evidence graph" })
+    .waitFor({ timeout: 30_000 });
+  await window
+    .getByText("Investigative correlation, not identity proof")
+    .waitFor();
+  await window.locator(".evidence-graph-node").first().waitFor();
+  await window.locator(".react-flow__edge").first().waitFor();
+
+  await window.setViewportSize({ width: 1280, height: 820 });
+  await window.screenshot({
+    path: path.join(artifactDirectory, "phase-12-evidence-graph.png")
+  });
+
+  const graphMetrics = await window.evaluate(() => {
+    const workspace = document.querySelector(".graph-workspace");
+    const canvas = document.querySelector(".graph-canvas");
+    return {
+      viewportWidth: document.documentElement.clientWidth,
+      documentWidth: document.documentElement.scrollWidth,
+      workspaceWidth: workspace?.clientWidth ?? 0,
+      workspaceScrollWidth: workspace?.scrollWidth ?? 0,
+      canvasWidth: canvas?.clientWidth ?? 0,
+      canvasHeight: canvas?.clientHeight ?? 0,
+      nodeCount: document.querySelectorAll(".evidence-graph-node").length,
+      edgeCount: document.querySelectorAll(".react-flow__edge").length
+    };
+  });
+  if (
+    graphMetrics.documentWidth > graphMetrics.viewportWidth ||
+    graphMetrics.workspaceScrollWidth > graphMetrics.workspaceWidth ||
+    graphMetrics.canvasWidth < 300 ||
+    graphMetrics.canvasHeight < 400 ||
+    graphMetrics.nodeCount < 4 ||
+    graphMetrics.edgeCount < 3
+  ) {
+    throw new Error(
+      `Evidence graph viewport or render failure: ${JSON.stringify(graphMetrics)}`
+    );
+  }
+
+  await window.setViewportSize({ width: 960, height: 640 });
+  await window
+    .getByRole("heading", { name: "Evidence graph" })
+    .scrollIntoViewIfNeeded();
+  await window.screenshot({
+    path: path.join(artifactDirectory, "phase-12-evidence-graph-minimum.png")
+  });
+
+  const graphRun = await window.evaluate(async (caseId) => {
+    const backend = await window.apkAnalysis.getBackendState();
+    const response = await fetch(
+      `${backend.apiBaseUrl}/api/v1/evidence-graph?case_id=${encodeURIComponent(caseId)}`
+    );
+    const graph = await response.json();
+    const shared = graph.relationships.find(
+      (item) => item.relationship_type === "shared_domain"
+    );
+    if (
+      !response.ok ||
+      !shared ||
+      shared.relationship_class !== "inferred" ||
+      shared.suppressed ||
+      shared.sources.length < 2 ||
+      graph.summary.observed_count < 1
+    ) {
+      throw new Error(
+        `The Phase 12 API did not preserve the cross-case evidence basis: ${JSON.stringify(graph.summary)}`
+      );
+    }
+    return {
+      nodes: graph.summary.node_count,
+      relationships: graph.summary.relationship_count,
+      observed: graph.summary.observed_count,
+      inferred: graph.summary.inferred_count,
+      sharedSources: shared.sources.length,
+      redacted: graph.summary.redacted_node_count
+    };
+  }, correlationSample.caseId);
+
+  await window.getByRole("button", { name: /^Cloud Sync/ }).click();
+  await window
+    .getByText(
+      "To be built in Phase 13: Optional Cloud Sync and Collaboration."
+    )
     .waitFor();
   await window.screenshot({
-    path: path.join(artifactDirectory, "phase-11-future-feature-guard.png")
+    path: path.join(artifactDirectory, "phase-12-future-feature-guard.png")
   });
 
   const databasePath = path.join(
@@ -940,7 +1108,9 @@ try {
           "artifacts/phase-10-dynamic-runs-minimum.png",
           "artifacts/phase-11-guided-blocked.png",
           "artifacts/phase-11-guided-minimum.png",
-          "artifacts/phase-11-future-feature-guard.png"
+          "artifacts/phase-12-evidence-graph.png",
+          "artifacts/phase-12-evidence-graph-minimum.png",
+          "artifacts/phase-12-future-feature-guard.png"
         ],
         staticStatus: staticRun.status,
         findings: findingRun,
@@ -948,7 +1118,8 @@ try {
         reports: reportRun,
         sandbox: sandboxRun,
         dynamic: dynamicRun,
-        guided: guidedRun
+        guided: guidedRun,
+        graph: graphRun
       },
       null,
       2

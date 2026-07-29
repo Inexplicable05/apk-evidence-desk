@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { features, findFeature } from "../src/featureRegistry";
+import {
+  features,
+  findFeature,
+  graphCaseIdFromPath
+} from "../src/featureRegistry";
 
 describe("feature registry", () => {
   it("only exposes completed phase features", () => {
@@ -13,7 +17,8 @@ describe("feature registry", () => {
       "indicators",
       "reports",
       "sandbox",
-      "guided-run"
+      "guided-run",
+      "evidence-graph"
     ]);
   });
 
@@ -56,5 +61,12 @@ describe("feature registry", () => {
 
   it("routes a selected sample through Guided Dynamic", () => {
     expect(findFeature("/guided-run/sample-123")?.id).toBe("guided-run");
+  });
+
+  it("routes and decodes a selected case through Evidence Graph", () => {
+    expect(findFeature("/evidence-graph/case%20123")?.id).toBe(
+      "evidence-graph"
+    );
+    expect(graphCaseIdFromPath("/evidence-graph/case%20123")).toBe("case 123");
   });
 });

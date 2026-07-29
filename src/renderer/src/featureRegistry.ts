@@ -79,7 +79,7 @@ export const features: Feature[] = [
     route: "/evidence-graph",
     phase: 12,
     phaseName: "Evidence Graph and Correlation",
-    available: false
+    available: true
   },
   {
     id: "sync",
@@ -120,6 +120,9 @@ export function findFeature(pathname: string): Feature | undefined {
   }
   if (/^\/guided-run(?:\/[^/]+)?$/.test(pathname)) {
     return features.find((feature) => feature.id === "guided-run");
+  }
+  if (/^\/evidence-graph(?:\/[^/]+)?$/.test(pathname)) {
+    return features.find((feature) => feature.id === "evidence-graph");
   }
   return features.find((feature) => feature.route === pathname);
 }
@@ -198,6 +201,18 @@ export function dynamicSampleIdFromPath(pathname: string): string | null {
 
 export function guidedSampleIdFromPath(pathname: string): string | null {
   const match = pathname.match(/^\/guided-run\/([^/]+)$/);
+  if (!match) {
+    return null;
+  }
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return null;
+  }
+}
+
+export function graphCaseIdFromPath(pathname: string): string | null {
+  const match = pathname.match(/^\/evidence-graph\/([^/]+)$/);
   if (!match) {
     return null;
   }

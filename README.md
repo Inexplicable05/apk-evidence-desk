@@ -30,6 +30,9 @@ reverse-engineering tools.
 - Phase 11 complete: consent-gated guided sessions, generated synthetic data,
   controlled Android input, action history, bookmarks, runtime evidence, and
   emergency cleanup
+- Phase 12 complete: explainable evidence graph, source-linked observed and
+  inferred relationships, cross-case correlation, common-infrastructure
+  suppression, redaction, and case-scoped review notes
 
 See the [phase roadmap](docs/finalised%20plan/phases/00_Phase_Roadmap.md) for
 the complete delivery plan.
@@ -48,6 +51,7 @@ Electron + React + TypeScript
       -> Android sandbox readiness and reset controller
       -> Automated dynamic-analysis worker
       -> Guided dynamic-analysis and evidence-bookmark worker
+      -> SQLite evidence graph and correlation service
 ```
 
 The application runs locally and works offline. APK files are never executed

@@ -826,3 +826,113 @@ class GuidedWorkspaceResponse(BaseModel):
     installation_enabled: bool
     samples: list[GuidedSampleResponse]
     summary: GuidedWorkspaceSummaryResponse
+
+
+GraphNodeType = Literal[
+    "case",
+    "sample",
+    "hash",
+    "package",
+    "certificate",
+    "indicator",
+    "finding",
+    "evidence",
+]
+GraphRelationshipClass = Literal["observed", "inferred"]
+GraphReviewDisposition = Literal[
+    "unreviewed",
+    "confirmed",
+    "not_relevant",
+    "needs_expert",
+    "referred",
+]
+
+
+class GraphNodeResponse(BaseModel):
+    id: str
+    node_type: GraphNodeType
+    label: str
+    secondary_label: str | None
+    redacted: bool
+    metadata: dict[str, Any]
+    first_observed_at: datetime
+    last_observed_at: datetime
+
+
+class GraphRelationshipSourceResponse(BaseModel):
+    id: str
+    source_kind: Literal[
+        "case_record",
+        "sample_record",
+        "static_evidence",
+        "static_artifact",
+        "finding_rule",
+        "dynamic_event",
+        "dynamic_artifact",
+        "guided_event",
+        "guided_artifact",
+    ]
+    source_family: Literal["case", "static", "dynamic", "guided"]
+    source_record_id: str
+    evidence_label: str
+    artifact_id: str | None
+    local_path: str | None
+    occurred_at: datetime
+    detail: dict[str, Any]
+
+
+class GraphRelationshipReviewResponse(BaseModel):
+    case_id: str
+    case_number: str
+    disposition: GraphReviewDisposition
+    note: str | None
+    reviewed_by: str
+    reviewed_at: datetime
+    updated_at: datetime
+
+
+class GraphRelationshipResponse(BaseModel):
+    id: str
+    source_node_id: str
+    target_node_id: str
+    relationship_type: str
+    relationship_class: GraphRelationshipClass
+    confidence: FindingConfidence
+    basis: str
+    suppressed: bool
+    suppression_reason: str | None
+    first_observed_at: datetime
+    last_observed_at: datetime
+    sources: list[GraphRelationshipSourceResponse]
+    reviews: list[GraphRelationshipReviewResponse]
+
+
+class GraphCaseResponse(BaseModel):
+    id: str
+    case_number: str
+    title: str
+    case_status: CaseStatus
+
+
+class GraphSummaryResponse(BaseModel):
+    node_count: int = Field(ge=0)
+    relationship_count: int = Field(ge=0)
+    observed_count: int = Field(ge=0)
+    inferred_count: int = Field(ge=0)
+    suppressed_count: int = Field(ge=0)
+    redacted_node_count: int = Field(ge=0)
+
+
+class GraphWorkspaceResponse(BaseModel):
+    generated_at: datetime
+    nodes: list[GraphNodeResponse]
+    relationships: list[GraphRelationshipResponse]
+    cases: list[GraphCaseResponse]
+    summary: GraphSummaryResponse
+    guardrail: str
+
+
+class GraphRelationshipReviewRequest(BaseModel):
+    case_id: str = Field(min_length=1, max_length=100)
+    disposition: GraphReviewDisposition
+    note: str | None = Field(default=None, max_length=2_000)

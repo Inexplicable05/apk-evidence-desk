@@ -7,6 +7,7 @@ import {
   FileText,
   ListChecks,
   MonitorPlay,
+  Network,
   RadioTower,
   RefreshCw,
   RotateCcw,
@@ -28,6 +29,7 @@ interface CaseWorkspaceProps {
   onOpenReports: (caseId: string) => void;
   onOpenDynamic: (sampleId: string) => void;
   onOpenGuided: (sampleId: string) => void;
+  onOpenGraph: (caseId: string) => void;
 }
 
 const DATE_FORMAT = new Intl.DateTimeFormat(undefined, {
@@ -45,7 +47,8 @@ export function CaseWorkspace({
   onReviewIndicators,
   onOpenReports,
   onOpenDynamic,
-  onOpenGuided
+  onOpenGuided,
+  onOpenGraph
 }: CaseWorkspaceProps) {
   const detail = useCaseDetail(apiBaseUrl, caseId);
   const [busy, setBusy] = useState(false);
@@ -256,6 +259,15 @@ export function CaseWorkspace({
                           onClick={() => onOpenGuided(sample.id)}
                         >
                           <UserRoundCheck aria-hidden="true" />
+                        </button>
+                        <button
+                          className="table-icon-button"
+                          type="button"
+                          aria-label={`Open evidence graph for ${caseItem.case_number}`}
+                          title="Open evidence graph"
+                          onClick={() => onOpenGraph(caseItem.id)}
+                        >
+                          <Network aria-hidden="true" />
                         </button>
                         <button
                           className="table-icon-button"
