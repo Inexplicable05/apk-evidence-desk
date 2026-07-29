@@ -12,6 +12,8 @@ from androguard.core.apk import APK
 from loguru import logger
 from lxml import etree
 
+from .advanced_static import analyze_advanced
+
 ANDROID_NAMESPACE = "http://schemas.android.com/apk/res/android"
 ANDROID = f"{{{ANDROID_NAMESPACE}}}"
 
@@ -490,6 +492,13 @@ def analyze(apk_path: Path, output_directory: Path) -> dict[str, Any]:
     integrity = run_apksigner(apk_path, output_directory)
     if integrity["status"] != "verified":
         partial_reasons.append(integrity["detail"])
+    advanced = analyze_advanced(
+        apk_path,
+        output_directory,
+        package_name,
+        partial_reasons,
+    )
+    advanced["adapters"][0]["engine_version"] = tool_version
 
     result = {
         "tool": {"name": "Androguard", "version": tool_version},
@@ -527,6 +536,7 @@ def analyze(apk_path: Path, output_directory: Path) -> dict[str, Any]:
         "components": components,
         "behaviors": behavior_records(permissions, components),
         "configuration": configuration,
+        "advanced": advanced,
         "partial_reasons": partial_reasons,
     }
     (output_directory / "result.json").write_text(

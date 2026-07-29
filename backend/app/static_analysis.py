@@ -414,7 +414,10 @@ class StaticAnalysisManager:
                     """,
                     (
                         progress,
-                        "Extracting identity, permissions, and app setup.",
+                        (
+                            "Indexing identity, app setup, embedded files, "
+                            "and code clues."
+                        ),
                         job_id,
                     ),
                 )
@@ -438,6 +441,14 @@ class StaticAnalysisManager:
         type_by_name = {
             "manifest.xml": ("decoded_manifest", "Androguard"),
             "result.json": ("normalized_result", "Androguard"),
+            "advanced-result.json": (
+                "advanced_normalized_result",
+                "Androguard",
+            ),
+            "advanced-source-index.json": (
+                "advanced_source_index",
+                "Androguard",
+            ),
             "apksigner.txt": ("signature_verification", "apksigner"),
             "worker.log": ("worker_log", "Static analysis worker"),
         }
@@ -622,6 +633,80 @@ class StaticAnalysisManager:
                 "Found in APK",
                 manifest_artifact,
             )
+        advanced = result.get("advanced")
+        if advanced:
+            advanced_artifact = artifact_ids["advanced_normalized_result"]
+            source_index_artifact = artifact_ids["advanced_source_index"]
+            add(
+                "advanced_inventory",
+                "archive_inventory",
+                "APK file inventory",
+                advanced["inventory"],
+                "Found in APK",
+                advanced_artifact,
+            )
+            add(
+                "advanced_inventory",
+                "code_index",
+                "Code and string index",
+                advanced["code_index"],
+                "Found in code",
+                source_index_artifact,
+            )
+            for finding in advanced["findings"]:
+                add(
+                    "code_finding",
+                    finding["id"],
+                    finding["title"],
+                    finding,
+                    finding["claim_label"],
+                    source_index_artifact,
+                )
+            for indicator in advanced["indicators"]:
+                add(
+                    "indicator",
+                    indicator["type"].lower().replace(" ", "_"),
+                    indicator["type"],
+                    indicator,
+                    indicator["claim_label"],
+                    source_index_artifact,
+                )
+            for sdk in advanced["sdks"]:
+                add(
+                    "sdk",
+                    "third_party_sdk",
+                    sdk["name"],
+                    sdk,
+                    sdk["claim_label"],
+                    source_index_artifact,
+                )
+            for protection in advanced["protections"]:
+                add(
+                    "protection",
+                    protection["id"],
+                    protection["title"],
+                    protection,
+                    protection["claim_label"],
+                    source_index_artifact,
+                )
+            for check in advanced["integrity_checks"]:
+                add(
+                    "integrity",
+                    check["id"],
+                    check["title"],
+                    check,
+                    check["claim_label"],
+                    advanced_artifact,
+                )
+            for adapter in advanced["adapters"]:
+                add(
+                    "tool_coverage",
+                    adapter["id"],
+                    adapter["name"],
+                    adapter,
+                    "Analysis coverage",
+                    advanced_artifact,
+                )
         return records
 
     def _persist_result(
@@ -642,9 +727,9 @@ class StaticAnalysisManager:
         partial_reasons = result.get("partial_reasons", [])
         status = "partial" if partial_reasons else "completed"
         message = (
-            "Core evidence extracted; one or more checks need attention."
+            "Static evidence extracted; one or more checks need attention."
             if status == "partial"
-            else "Core static evidence extracted."
+            else "Core and advanced static evidence extracted."
         )
         with connect(self.settings.database_path) as connection:
             connection.execute("BEGIN")

@@ -142,8 +142,8 @@ try {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        case_number: "SMOKE-PHASE-04",
-        title: "Core static analysis smoke test",
+        case_number: "SMOKE-PHASE-05",
+        title: "Advanced static analysis smoke test",
         officer_name: "Automated verification",
         agency_unit: null,
         source_description: "Official Androguard benign test fixture.",
@@ -239,6 +239,53 @@ try {
     path: path.join(artifactDirectory, "phase-04-static-signature.png")
   });
 
+  await window.setViewportSize({ width: 1280, height: 820 });
+  await window.getByRole("tab", { name: /Code & files/ }).click();
+  await window.getByText("Archive entries", { exact: true }).waitFor();
+  await window.screenshot({
+    path: path.join(artifactDirectory, "phase-05-code-and-files.png")
+  });
+
+  await window.setViewportSize({ width: 960, height: 640 });
+  await window.getByRole("tab", { name: /Review leads/ }).click();
+  await window
+    .getByText(
+      "Static clues show possible capability. They do not prove the app used that capability on a phone."
+    )
+    .waitFor();
+  await window.screenshot({
+    path: path.join(artifactDirectory, "phase-05-review-leads.png")
+  });
+
+  const advancedMetrics = await window.evaluate(() => ({
+    viewportWidth: document.documentElement.clientWidth,
+    documentWidth: document.documentElement.scrollWidth,
+    panelWidth: document.querySelector(".advanced-panel")?.scrollWidth ?? 0,
+    resultWidth: document.querySelector(".static-results")?.clientWidth ?? 0,
+    selectedTabOverflow: [...document.querySelectorAll(".result-tabs button")]
+      .filter((button) => button.getAttribute("aria-selected") === "true")
+      .some((button) => button.scrollWidth > button.clientWidth)
+  }));
+  if (
+    advancedMetrics.documentWidth > advancedMetrics.viewportWidth ||
+    advancedMetrics.panelWidth > advancedMetrics.resultWidth ||
+    advancedMetrics.selectedTabOverflow
+  ) {
+    throw new Error(
+      `Advanced static viewport failure: ${JSON.stringify(advancedMetrics)}`
+    );
+  }
+
+  await window.getByRole("tab", { name: /Libraries & tools/ }).click();
+  const toolCoverage = window.getByText("Analysis tool coverage", {
+    exact: true
+  });
+  await toolCoverage.waitFor();
+  await toolCoverage.scrollIntoViewIfNeeded();
+  await window.screenshot({
+    path: path.join(artifactDirectory, "phase-05-libraries-and-tools.png")
+  });
+
   await window.getByRole("button", { name: /^Findings/ }).click();
   await window
     .getByText("To be built in Phase 06: Findings and Risk Review.")
@@ -273,6 +320,9 @@ try {
           "artifacts/phase-03-apk-intake.png",
           "artifacts/phase-04-static-overview.png",
           "artifacts/phase-04-static-signature.png",
+          "artifacts/phase-05-code-and-files.png",
+          "artifacts/phase-05-review-leads.png",
+          "artifacts/phase-05-libraries-and-tools.png",
           "artifacts/phase-04-future-feature-guard.png"
         ],
         staticStatus: staticRun.status

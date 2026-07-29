@@ -1,33 +1,35 @@
 # Phase 05 - Advanced Static Analysis
 
+**Status:** Complete
+
 ## Goal
 
 Extract code, embedded content, suspicious behavior, SDK, and anti-analysis indicators.
 
 ## Approach
 
-Extend the static job with optional tool adapters. Treat rule matches as suspected capability, deduplicate overlapping tool results, and retain enough source context for expert review.
+Extend the isolated static job with a built-in Androguard adapter and explicit
+coverage states for optional tools. Treat rule matches as suspected capability,
+deduplicate overlapping results, and retain a hashed expert source index.
 
 ## Tools
 
-- MobSF Static Analyzer
-- jadx and Apktool
-- APKiD
-- Quark Engine and APKHunt
-- YARA and custom IOC rules
-- Exodus-style tracker signatures
+- Androguard 4.1.4 built-in advanced index
+- Optional adapter readiness for MobSF, jadx, Apktool, APKiD, Quark, APKHunt,
+  and YARA
+- Versioned built-in code, IOC, SDK, and tracker signature rules
 
 ## Feature Checklist
 
-- [ ] Extract decompiled strings, code references, resources, and embedded files
-- [ ] Inventory DEX files, native libraries, scripts, configs, and nested APKs
-- [ ] Record integrity, repackaging, unusual timestamp, and corruption indicators
-- [ ] Detect packers, obfuscators, protectors, and dynamic code-loading clues
-- [ ] Detect risky code patterns and suspected malware behaviors
-- [ ] Identify third-party SDKs, trackers, analytics, and advertising libraries
-- [ ] Extract URLs, domains, IPs, ports, accounts, payment IDs, wallets, keys, and tokens
-- [ ] Redact secret values from ordinary officer views where required
-- [ ] Mark uncertain results as `Needs Expert Review`
+- [x] Extract DEX strings, method references, resources, and embedded files
+- [x] Inventory DEX files, native libraries, scripts, configs, and nested APKs
+- [x] Record integrity, repackaging, timestamp, and corruption checks
+- [x] Detect obfuscation, native-heavy, and dynamic code-loading clues
+- [x] Detect risky code patterns as suspected capabilities
+- [x] Identify configured third-party SDK and tracker signatures
+- [x] Extract URLs, domains, IPs, ports, accounts, payment IDs, wallets, keys, and tokens
+- [x] Redact suspected secret values from ordinary officer views
+- [x] Mark uncertain results as `Needs Expert Review`
 
 ## Connections
 
@@ -45,12 +47,15 @@ Extend the static job with optional tool adapters. Treat rule matches as suspect
 
 ## Implementation Plan
 
-1. Define adapter capability, timeout, and normalized-result contracts.
-2. Add interface states for optional, unavailable, partial, and completed checks.
-3. Integrate tools one at a time behind versioned adapters.
-4. Add deduplication, confidence rules, redaction, and source references.
-5. Test known benign, obfuscated, and intentionally vulnerable APK fixtures.
+1. Run bounded archive and DEX indexing inside the cancellable worker.
+2. Normalize files, code clues, indicators, SDKs, integrity checks, and coverage.
+3. Preserve raw expert context as a hashed artifact and redact officer views.
+4. Persist each lead with its source artifact, tool version, and claim label.
+5. Validate benign fixtures plus synthetic rule, secret, and migration cases.
 
 ## Completion Gate
 
 Advanced analysis adds evidence-linked leads without presenting static rule matches as confirmed runtime behavior.
+
+**Gate result:** Passed. Optional unavailable tools are reported as coverage
+limits and do not block the completed built-in analysis.

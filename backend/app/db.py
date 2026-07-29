@@ -282,11 +282,78 @@ def _migration_004(connection: sqlite3.Connection) -> None:
     )
 
 
+def _migration_005(connection: sqlite3.Connection) -> None:
+    connection.execute(
+        "ALTER TABLE static_evidence RENAME TO static_evidence_phase04"
+    )
+    connection.execute(
+        """
+        CREATE TABLE static_evidence (
+            id TEXT PRIMARY KEY,
+            job_id TEXT NOT NULL,
+            sample_id TEXT NOT NULL,
+            category TEXT NOT NULL
+                CHECK (
+                    category IN (
+                        'identity', 'signature', 'permission',
+                        'component', 'behavior', 'advanced_inventory',
+                        'code_finding', 'indicator', 'sdk', 'protection',
+                        'integrity', 'tool_coverage'
+                    )
+                ),
+            evidence_type TEXT NOT NULL,
+            display_name TEXT NOT NULL,
+            value_json TEXT NOT NULL,
+            claim_label TEXT NOT NULL
+                CHECK (
+                    claim_label IN (
+                        'Found in APK', 'Requested by APK',
+                        'Found in code', 'Suspected capability',
+                        'Suspected protection', 'Analysis limitation',
+                        'Analysis coverage'
+                    )
+                ),
+            source_artifact_id TEXT NOT NULL,
+            tool_name TEXT NOT NULL,
+            tool_version TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            FOREIGN KEY (job_id)
+                REFERENCES static_analysis_jobs (id) ON DELETE RESTRICT,
+            FOREIGN KEY (sample_id) REFERENCES samples (id) ON DELETE RESTRICT,
+            FOREIGN KEY (source_artifact_id)
+                REFERENCES analysis_artifacts (id) ON DELETE RESTRICT
+        )
+        """
+    )
+    connection.execute(
+        """
+        INSERT INTO static_evidence (
+            id, job_id, sample_id, category, evidence_type, display_name,
+            value_json, claim_label, source_artifact_id, tool_name,
+            tool_version, created_at
+        )
+        SELECT
+            id, job_id, sample_id, category, evidence_type, display_name,
+            value_json, claim_label, source_artifact_id, tool_name,
+            tool_version, created_at
+        FROM static_evidence_phase04
+        """
+    )
+    connection.execute("DROP TABLE static_evidence_phase04")
+    connection.execute(
+        """
+        CREATE INDEX idx_static_evidence_job
+        ON static_evidence (job_id, category, evidence_type)
+        """
+    )
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     (1, "create_audit_log", _migration_001),
     (2, "create_cases_and_samples", _migration_002),
     (3, "add_intake_evidence_fields", _migration_003),
     (4, "add_core_static_analysis", _migration_004),
+    (5, "expand_advanced_static_evidence", _migration_005),
 )
 
 

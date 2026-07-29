@@ -15,6 +15,8 @@ reverse-engineering tools.
   preservation
 - Phase 04 complete: core identity, permission, signature, and manifest
   analysis
+- Phase 05 complete: embedded-file inventory, DEX code clues, indicators,
+  SDK signatures, integrity checks, redaction, and optional tool coverage
 
 See the [phase roadmap](docs/finalised%20plan/phases/00_Phase_Roadmap.md) for
 the complete delivery plan.

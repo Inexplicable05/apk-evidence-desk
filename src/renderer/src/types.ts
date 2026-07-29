@@ -219,6 +219,124 @@ export interface StaticBehavior {
   claim_label: "Found in APK" | "Requested by APK";
 }
 
+export interface AdvancedFileCategory {
+  name: string;
+  count: number;
+}
+
+export interface AdvancedNotableFile {
+  path: string;
+  category: string;
+  size: number;
+  compressed_size: number;
+  flags: string[];
+}
+
+export interface AdvancedDexSummary {
+  path: string;
+  strings: number;
+  method_references: number;
+  classes: number;
+}
+
+export interface AdvancedCodeFinding {
+  id: string;
+  title: string;
+  severity: "high" | "medium" | "info";
+  confidence: "high" | "medium" | "low";
+  summary: string;
+  evidence: { value: string; source: string }[];
+  sources: string[];
+  claim_label: "Suspected capability";
+  review_status: "Needs Expert Review";
+}
+
+export interface AdvancedIndicator {
+  type: string;
+  value: string;
+  sensitive: boolean;
+  fingerprint: string | null;
+  sources: string[];
+  occurrences: number;
+  secret_kind?: string;
+  claim_label: "Found in APK";
+  review_status: "Needs Expert Review";
+}
+
+export interface AdvancedSdk {
+  id: string;
+  name: string;
+  category: string;
+  package_prefix: string;
+  class_count: number;
+  ownership: "Third-party code";
+  confidence: "high" | "medium" | "low";
+  claim_label: "Found in code";
+  review_status: "Needs Expert Review";
+}
+
+export interface AdvancedProtection {
+  id: string;
+  title: string;
+  detail: string;
+  confidence: "high" | "medium" | "low";
+  claim_label: "Suspected protection" | "Found in APK";
+  review_status: "Needs Expert Review";
+}
+
+export interface AdvancedIntegrityCheck {
+  id: string;
+  title: string;
+  status: "found" | "not_found" | "not_determined";
+  detail: string;
+  claim_label: "Found in APK" | "Analysis limitation";
+}
+
+export interface AdvancedAdapter {
+  id: string;
+  name: string;
+  status: "completed" | "partial" | "optional" | "unavailable";
+  adapter_version: string | null;
+  engine_version: string | null;
+  optional: boolean;
+  detail: string;
+}
+
+export interface AdvancedStaticResult {
+  inventory: {
+    entry_count: number;
+    inspected_entry_count: number;
+    total_uncompressed_size: number;
+    categories: AdvancedFileCategory[];
+    notable_files: AdvancedNotableFile[];
+    dex_summaries: AdvancedDexSummary[];
+    limits: Record<string, number>;
+    anomaly_counts: Record<string, number>;
+    uniform_timestamp: boolean;
+  };
+  code_index: {
+    indexed_strings: number;
+    method_references: number;
+    class_names: number;
+    app_owned_classes: number;
+    other_classes: number;
+    source_artifact: string;
+  };
+  findings: AdvancedCodeFinding[];
+  indicators: AdvancedIndicator[];
+  sdks: AdvancedSdk[];
+  protections: AdvancedProtection[];
+  integrity_checks: AdvancedIntegrityCheck[];
+  adapters: AdvancedAdapter[];
+  rule_set: {
+    name: string;
+    version: string;
+  };
+  partial_reasons: string[];
+  claim_label: "Static code evidence";
+  limitations: string[];
+}
+
 export interface StaticResult {
   tool: { name: string; version: string };
   identity: StaticIdentity;
@@ -243,6 +361,7 @@ export interface StaticResult {
     uses_cleartext_traffic: boolean | null;
     network_security_config: string | null;
   };
+  advanced: AdvancedStaticResult;
   partial_reasons: string[];
 }
 
