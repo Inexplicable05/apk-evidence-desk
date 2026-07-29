@@ -5,9 +5,14 @@ import { CaseDashboard } from "./components/CaseDashboard";
 import { CaseIntake } from "./components/CaseIntake";
 import { CaseWorkspace } from "./components/CaseWorkspace";
 import { Sidebar } from "./components/Sidebar";
+import { StaticAnalysis } from "./components/StaticAnalysis";
 import { SystemOverview } from "./components/SystemOverview";
 import { UnavailableFeature } from "./components/UnavailableFeature";
-import { caseIdFromPath, findFeature } from "./featureRegistry";
+import {
+  caseIdFromPath,
+  findFeature,
+  staticSampleIdFromPath
+} from "./featureRegistry";
 import { useHashRoute } from "./hooks/useHashRoute";
 import { useSystemStatus } from "./hooks/useSystemStatus";
 
@@ -16,6 +21,7 @@ function Workspace() {
   const system = useSystemStatus();
   const feature = findFeature(currentPath);
   const caseId = caseIdFromPath(currentPath);
+  const staticSampleId = staticSampleIdFromPath(currentPath);
 
   useEffect(() => {
     document.querySelector<HTMLElement>(".content")?.scrollTo(0, 0);
@@ -56,6 +62,9 @@ function Workspace() {
         serviceError={system.error}
         caseId={caseId}
         onBack={() => navigate("/cases")}
+        onAnalyzeSample={(sampleId) =>
+          navigate(`/static-analysis/${encodeURIComponent(sampleId)}`)
+        }
       />
     );
   } else if (feature?.id === "cases") {
@@ -75,6 +84,21 @@ function Workspace() {
         onCancel={() => navigate("/cases")}
         onCompleted={(caseId) =>
           navigate(`/cases/${encodeURIComponent(caseId)}`)
+        }
+      />
+    );
+  } else if (feature?.id === "static-analysis") {
+    content = (
+      <StaticAnalysis
+        apiBaseUrl={system.backend.apiBaseUrl}
+        serviceError={system.error}
+        initialSampleId={staticSampleId}
+        onCreateCase={() => navigate("/new-case")}
+        onOpenCase={(caseId) =>
+          navigate(`/cases/${encodeURIComponent(caseId)}`)
+        }
+        onSelectSample={(sampleId) =>
+          navigate(`/static-analysis/${encodeURIComponent(sampleId)}`)
         }
       />
     );

@@ -14,6 +14,7 @@ class Settings:
     max_apk_bytes: int = 500 * 1024 * 1024
     max_attachment_bytes: int = 100 * 1024 * 1024
     max_total_intake_bytes: int = 1024 * 1024 * 1024
+    static_analysis_timeout_seconds: int = 180
 
     @classmethod
     def from_environment(cls) -> "Settings":

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -180,3 +180,45 @@ class IntakeJobResponse(BaseModel):
     error_code: str | None = None
     existing_case_id: str | None = None
     result: IntakeResultResponse | None = None
+
+
+StaticJobStatus = Literal[
+    "queued",
+    "running",
+    "partial",
+    "completed",
+    "failed",
+    "cancelled",
+]
+
+
+class StaticJobResponse(BaseModel):
+    id: str
+    sample_id: str
+    status: StaticJobStatus
+    progress: int = Field(ge=0, le=100)
+    message: str
+    error_code: str | None
+    partial_reason: str | None
+    tool_name: str
+    tool_version: str | None
+    created_at: datetime
+    started_at: datetime | None
+    completed_at: datetime | None
+    result: dict[str, Any] | None
+
+
+class StaticSampleResponse(BaseModel):
+    sample_id: str
+    case_id: str
+    case_number: str
+    case_title: str
+    apk_filename: str
+    sha256: str
+    file_size: int | None
+    static_status: AnalysisStepStatus
+    latest_job: StaticJobResponse | None
+
+
+class StaticSampleListResponse(BaseModel):
+    samples: list[StaticSampleResponse]

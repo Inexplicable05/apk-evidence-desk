@@ -6,7 +6,9 @@ import type {
   IntakeCreateInput,
   IntakeJob,
   OverallAnalysisStatus,
-  ReadinessResponse
+  ReadinessResponse,
+  StaticJob,
+  StaticSampleListResponse
 } from "./types";
 
 export class ApiError extends Error {
@@ -180,5 +182,59 @@ export function cancelIntake(
     apiBaseUrl,
     `/api/v1/intakes/${encodeURIComponent(jobId)}`,
     { method: "DELETE" }
+  );
+}
+
+export function loadStaticSamples(
+  apiBaseUrl: string,
+  signal?: AbortSignal
+): Promise<StaticSampleListResponse> {
+  return requestJson<StaticSampleListResponse>(
+    apiBaseUrl,
+    "/api/v1/static-analysis/samples",
+    { signal }
+  );
+}
+
+export function startStaticAnalysis(
+  apiBaseUrl: string,
+  sampleId: string
+): Promise<StaticJob> {
+  return requestJson<StaticJob>(
+    apiBaseUrl,
+    `/api/v1/static-analysis/samples/${encodeURIComponent(sampleId)}/jobs`,
+    { method: "POST" }
+  );
+}
+
+export function getStaticJob(
+  apiBaseUrl: string,
+  jobId: string
+): Promise<StaticJob> {
+  return requestJson<StaticJob>(
+    apiBaseUrl,
+    `/api/v1/static-analysis/jobs/${encodeURIComponent(jobId)}`
+  );
+}
+
+export function cancelStaticAnalysis(
+  apiBaseUrl: string,
+  jobId: string
+): Promise<StaticJob> {
+  return requestJson<StaticJob>(
+    apiBaseUrl,
+    `/api/v1/static-analysis/jobs/${encodeURIComponent(jobId)}`,
+    { method: "DELETE" }
+  );
+}
+
+export function retryStaticAnalysis(
+  apiBaseUrl: string,
+  jobId: string
+): Promise<StaticJob> {
+  return requestJson<StaticJob>(
+    apiBaseUrl,
+    `/api/v1/static-analysis/jobs/${encodeURIComponent(jobId)}/retry`,
+    { method: "POST" }
   );
 }

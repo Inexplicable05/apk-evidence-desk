@@ -1,31 +1,34 @@
 # Phase 04 - Core Static Analysis
 
+## Status
+
+Complete.
+
 ## Goal
 
 Extract reliable APK identity, signature, permission, and manifest evidence from one action.
 
 ## Approach
 
-Define the static job and result states first. Run tools as isolated subprocesses with timeouts, preserve raw outputs, and normalize their results into a common evidence model.
+Run Androguard in a cancellable subprocess with a time limit. Preserve decoded and normalized outputs, hash every artifact, and commit evidence only after extraction completes. Use `apksigner` automatically when available and report a partial result when independent signature verification is unavailable.
 
 ## Tools
 
-- Androguard
-- Apktool
-- Android `apksigner`
-- jadx for manifest/resource fallback
+- Androguard 4.1.4
+- Android `apksigner` when installed
+- Python subprocess workers
 - FastAPI background jobs and SQLite
 
 ## Feature Checklist
 
-- [ ] Queue, start, cancel, retry, and resume a core static job
-- [ ] Extract app/package/version/SDK/architecture information
-- [ ] Verify signing schemes and certificate details
-- [ ] Extract permissions and high-risk permission groups
-- [ ] Extract components, exported status, intent filters, and deep links
-- [ ] Detect accessibility, device-admin, VPN, overlay, and boot behavior declarations
-- [ ] Preserve raw tool output and normalized findings
-- [ ] Label every result as `Found in APK` or `Requested by APK`
+- [x] Queue, start, cancel, retry, and resume a core static job
+- [x] Extract app/package/version/SDK/architecture information
+- [x] Detect signing schemes, extract certificates, and verify with `apksigner` when available
+- [x] Extract permissions and high-risk permission groups
+- [x] Extract components, exported status, intent filters, and deep links
+- [x] Detect accessibility, device-admin, VPN, overlay, and boot behavior declarations
+- [x] Preserve raw tool output and normalized findings
+- [x] Label every result as `Found in APK` or `Requested by APK`
 
 ## Connections
 
@@ -51,4 +54,4 @@ Define the static job and result states first. Run tools as isolated subprocesse
 
 ## Completion Gate
 
-One accepted APK can produce reproducible core static evidence with traceable source artifacts and honest partial-failure reporting.
+One accepted APK produces reproducible core static evidence with traceable, hashed source artifacts and honest partial-failure reporting. Tests cover a benign signed APK, malformed manifests, cancellation, retry, persistence, API polling, and officer-facing result states.

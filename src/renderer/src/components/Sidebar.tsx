@@ -53,7 +53,9 @@ export function Sidebar({ currentPath, onNavigate }: SidebarProps) {
           const Icon = icons[feature.id];
           const isActive =
             currentPath === feature.route ||
-            (feature.id === "cases" && currentPath.startsWith("/cases/"));
+            (feature.id === "cases" && currentPath.startsWith("/cases/")) ||
+            (feature.id === "static-analysis" &&
+              currentPath.startsWith("/static-analysis/"));
           return (
             <button
               className={`nav-item${isActive ? " active" : ""}`}
