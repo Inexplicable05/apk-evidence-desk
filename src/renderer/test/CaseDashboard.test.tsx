@@ -12,6 +12,8 @@ const emptyState = {
   items: [],
   total: 0,
   counts: { active: 0, in_progress: 0, needs_review: 0, archived: 0 },
+  sandboxState: "not_checked" as const,
+  sandboxInstallationEnabled: false,
   loading: false,
   error: null,
   reload: vi.fn(),
@@ -51,6 +53,7 @@ describe("CaseDashboard", () => {
         serviceError={null}
         onOpenCase={vi.fn()}
         onCreateCase={vi.fn()}
+        onOpenSandbox={vi.fn()}
       />
     );
 
@@ -66,6 +69,7 @@ describe("CaseDashboard", () => {
         serviceError={null}
         onOpenCase={vi.fn()}
         onCreateCase={vi.fn()}
+        onOpenSandbox={vi.fn()}
       />
     );
 
@@ -95,6 +99,7 @@ describe("CaseDashboard", () => {
         serviceError={null}
         onOpenCase={openCase}
         onCreateCase={vi.fn()}
+        onOpenSandbox={vi.fn()}
       />
     );
 

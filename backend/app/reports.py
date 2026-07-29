@@ -32,6 +32,7 @@ from .config import Settings
 from .db import connect
 from .findings import list_finding_samples
 from .indicators import list_indicators
+from .sandbox import sandbox_environment_snapshot
 
 SNAPSHOT_SCHEMA_VERSION = "1.0.0"
 REPORT_FILE_TYPES = {
@@ -390,7 +391,7 @@ def _build_source_snapshot(
             }
         )
 
-    return {
+    snapshot = {
         "schema_version": SNAPSHOT_SCHEMA_VERSION,
         "case": {
             "id": case["id"],
@@ -421,6 +422,10 @@ def _build_source_snapshot(
         "supporting_evidence": supporting,
         "tools": tools,
     }
+    sandbox_environment = sandbox_environment_snapshot(settings.database_path)
+    if sandbox_environment is not None:
+        snapshot["sandbox_environment"] = sandbox_environment
+    return snapshot
 
 
 def _pdf_styles() -> dict[str, ParagraphStyle]:
@@ -827,6 +832,22 @@ def _render_pdf(
                 styles["small"],
             )
         )
+    sandbox_environment = snapshot.get("sandbox_environment")
+    if sandbox_environment:
+        profile = sandbox_environment.get("selected_profile") or {}
+        story.append(Paragraph("Dynamic sandbox environment", styles["heading"]))
+        story.append(
+            _paragraph(
+                "Readiness: "
+                f"{sandbox_environment['state'].replace('_', ' ')}; "
+                f"profile: {profile.get('avd_name') or 'not selected'}; "
+                f"system image: {profile.get('system_image') or 'unavailable'}; "
+                f"Android API: {profile.get('android_api') or 'unavailable'}; "
+                f"clean reset verified: "
+                f"{profile.get('clean_snapshot_verified_at') or 'no'}.",
+                styles["small"],
+            )
+        )
 
     def page_footer(canvas, doc) -> None:
         canvas.saveState()
@@ -919,6 +940,24 @@ def _render_html(
         """
         for item in snapshot["chain_of_custody"]
     )
+    sandbox_environment = snapshot.get("sandbox_environment")
+    if sandbox_environment:
+        profile = sandbox_environment.get("selected_profile") or {}
+        sandbox_section = f"""
+        <section>
+          <h2>Dynamic sandbox environment</h2>
+          <dl class="facts">
+            <div><dt>Readiness</dt><dd>{_html_value(sandbox_environment["state"])}</dd></div>
+            <div><dt>Installation enabled</dt><dd>{_html_value(sandbox_environment["installation_enabled"])}</dd></div>
+            <div><dt>AVD profile</dt><dd>{_html_value(profile.get("avd_name"))}</dd></div>
+            <div><dt>System image</dt><dd><code>{_html_value(profile.get("system_image"))}</code></dd></div>
+            <div><dt>Android API</dt><dd>{_html_value(profile.get("android_api"))}</dd></div>
+            <div><dt>Clean reset verified</dt><dd>{_html_value(profile.get("clean_snapshot_verified_at"))}</dd></div>
+          </dl>
+        </section>
+        """
+    else:
+        sandbox_section = ""
     document = f"""<!doctype html>
 <html lang="en">
 <head>
@@ -981,6 +1020,7 @@ def _render_html(
     <table><thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Detail</th></tr></thead>
     <tbody>{custody_rows or '<tr><td colspan="4">No custody events recorded.</td></tr>'}</tbody></table>
   </section>
+  {sandbox_section}
   <footer>Report ID {_html_value(report_id)}. Verify file hashes against manifest.json inside the evidence package.</footer>
 </body>
 </html>

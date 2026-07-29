@@ -7,6 +7,7 @@ import { CaseWorkspace } from "./components/CaseWorkspace";
 import { FindingsReview } from "./components/FindingsReview";
 import { IndicatorsWorkspace } from "./components/IndicatorsWorkspace";
 import { ReportsWorkspace } from "./components/ReportsWorkspace";
+import { SandboxReadiness } from "./components/SandboxReadiness";
 import { Sidebar } from "./components/Sidebar";
 import { StaticAnalysis } from "./components/StaticAnalysis";
 import { SystemOverview } from "./components/SystemOverview";
@@ -92,6 +93,7 @@ function Workspace() {
         serviceError={system.error}
         onOpenCase={(id) => navigate(`/cases/${encodeURIComponent(id)}`)}
         onCreateCase={() => navigate("/new-case")}
+        onOpenSandbox={() => navigate("/sandbox")}
       />
     );
   } else if (feature?.id === "new-case") {
@@ -172,6 +174,13 @@ function Workspace() {
         onSelectCase={(caseId) =>
           navigate(`/reports/${encodeURIComponent(caseId)}`)
         }
+      />
+    );
+  } else if (feature?.id === "sandbox") {
+    content = (
+      <SandboxReadiness
+        apiBaseUrl={system.backend.apiBaseUrl}
+        serviceError={system.error}
       />
     );
   } else if (feature && !feature.available) {

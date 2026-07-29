@@ -25,9 +25,9 @@ Do not execute an APK on the Windows host. Runtime execution belongs only in the
 | 04 | Core static analysis | 03 | Complete |
 | 05 | Advanced static analysis | 04 | Complete |
 | 06 | Findings and risk review | 04-05 | Complete |
-| 07 | Indicators and attribution leads | 04-06 | Planned |
-| 08 | Reports and evidence export | 03-07 | Planned |
-| 09 | Dynamic sandbox readiness | 03-04 | Planned |
+| 07 | Indicators and attribution leads | 04-06 | Complete |
+| 08 | Reports and evidence export | 03-07 | Complete |
+| 09 | Dynamic sandbox readiness | 03-04 | Complete |
 | 10 | Automated dynamic run | 09 | Planned |
 | 11 | Guided dynamic run | 10 | Planned |
 | 12 | Evidence graph and correlation | 07, 10-11 | Planned |

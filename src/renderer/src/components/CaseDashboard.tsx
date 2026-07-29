@@ -8,6 +8,7 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
+  ShieldCheck,
   SlidersHorizontal
 } from "lucide-react";
 import { useCases } from "../hooks/useCases";
@@ -24,6 +25,7 @@ interface CaseDashboardProps {
   serviceError: string | null;
   onOpenCase: (caseId: string) => void;
   onCreateCase: () => void;
+  onOpenSandbox: () => void;
 }
 
 const DATE_FORMAT = new Intl.DateTimeFormat(undefined, {
@@ -35,7 +37,8 @@ export function CaseDashboard({
   apiBaseUrl,
   serviceError,
   onOpenCase,
-  onCreateCase
+  onCreateCase,
+  onOpenSandbox
 }: CaseDashboardProps) {
   const [query, setQuery] = useState("");
   const [caseStatus, setCaseStatus] = useState<CaseStatus | "all">("active");
@@ -115,6 +118,27 @@ export function CaseDashboard({
           <strong>{cases.counts.archived}</strong>
         </div>
       </section>
+
+      <button
+        className={`case-sandbox-status ${
+          cases.sandboxInstallationEnabled ? "ready" : "blocked"
+        }`}
+        type="button"
+        onClick={onOpenSandbox}
+      >
+        <ShieldCheck aria-hidden="true" />
+        <span>
+          <strong>Dynamic sandbox</strong>
+          <span>
+            {cases.sandboxInstallationEnabled
+              ? "Ready for isolated execution"
+              : cases.sandboxState === "not_checked"
+                ? "Safety checks not run"
+                : "Blocked until safety checks pass"}
+          </span>
+        </span>
+        <span>{cases.sandboxState.replace("_", " ")}</span>
+      </button>
 
       <section className="case-tools" aria-label="Case search and filters">
         <label className="search-field">

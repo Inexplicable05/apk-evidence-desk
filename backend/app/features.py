@@ -63,7 +63,7 @@ FEATURES = (
         "route": "/sandbox",
         "phase": 9,
         "phase_name": "Dynamic Sandbox Readiness",
-        "available": False,
+        "available": True,
     },
     {
         "id": "evidence-graph",

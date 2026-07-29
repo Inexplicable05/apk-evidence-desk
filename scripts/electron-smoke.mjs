@@ -594,10 +594,124 @@ try {
 
   await window.getByRole("button", { name: /^Dynamic Sandbox/ }).click();
   await window
-    .getByText("To be built in Phase 09: Dynamic Sandbox Readiness.")
+    .getByRole("heading", { name: "Sandbox safety gate" })
+    .waitFor();
+  await window
+    .getByRole("heading", { name: "Installation locked" })
+    .waitFor({ timeout: 30_000 });
+
+  await window.setViewportSize({ width: 1280, height: 820 });
+  await window.screenshot({
+    path: path.join(artifactDirectory, "phase-09-sandbox-overview.png")
+  });
+
+  const sandboxMetrics = await window.evaluate(() => ({
+    viewportWidth: document.documentElement.clientWidth,
+    documentWidth: document.documentElement.scrollWidth,
+    workspaceWidth:
+      document.querySelector(".sandbox-workspace")?.clientWidth ?? 0,
+    workspaceScrollWidth:
+      document.querySelector(".sandbox-workspace")?.scrollWidth ?? 0,
+    installationLocked:
+      document.body.textContent?.includes("Installation locked"),
+    realRepairGuidance:
+      document.body.textContent?.includes("Install Android Studio"),
+    noDetectedProfile:
+      document.body.textContent?.includes(
+        "No Android emulator profiles detected"
+      )
+  }));
+  if (
+    sandboxMetrics.documentWidth > sandboxMetrics.viewportWidth ||
+    sandboxMetrics.workspaceScrollWidth > sandboxMetrics.workspaceWidth ||
+    !sandboxMetrics.installationLocked ||
+    !sandboxMetrics.realRepairGuidance ||
+    !sandboxMetrics.noDetectedProfile
+  ) {
+    throw new Error(
+      `Sandbox viewport or blocked-state failure: ${JSON.stringify(sandboxMetrics)}`
+    );
+  }
+
+  await window.setViewportSize({ width: 960, height: 640 });
+  await window
+    .getByText("Install Android Studio and the Android SDK.")
+    .scrollIntoViewIfNeeded();
+  await window.screenshot({
+    path: path.join(artifactDirectory, "phase-09-repair-guidance.png")
+  });
+
+  const sandboxRun = await window.evaluate(async () => {
+    const backend = await window.apkAnalysis.getBackendState();
+    const [sandboxResponse, casesResponse, reportsResponse] =
+      await Promise.all([
+        fetch(`${backend.apiBaseUrl}/api/v1/sandbox`),
+        fetch(`${backend.apiBaseUrl}/api/v1/cases`),
+        fetch(`${backend.apiBaseUrl}/api/v1/reports/cases`)
+      ]);
+    const sandbox = await sandboxResponse.json();
+    const cases = await casesResponse.json();
+    const reports = await reportsResponse.json();
+    const checks = Object.fromEntries(
+      sandbox.checks.map((check) => [check.key, check.status])
+    );
+    if (
+      !sandboxResponse.ok ||
+      sandbox.state !== "blocked" ||
+      sandbox.installation_enabled ||
+      checks["android-sdk"] !== "blocked" ||
+      checks.virtualization !== "not_checked" ||
+      !casesResponse.ok ||
+      cases.sandbox_state !== "blocked" ||
+      cases.sandbox_installation_enabled
+    ) {
+      throw new Error("Sandbox readiness did not persist its real blocked state.");
+    }
+
+    const reportCase = reports.cases[0];
+    const regeneratedResponse = await fetch(
+      `${backend.apiBaseUrl}/api/v1/reports/cases/${reportCase.case_id}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sample_ids: reportCase.samples.map((sample) => sample.sample_id)
+        })
+      }
+    );
+    const regenerated = await regeneratedResponse.json();
+    const snapshotFile = regenerated.files.find(
+      (file) => file.file_type === "snapshot_json"
+    );
+    if (!regeneratedResponse.ok || !snapshotFile) {
+      throw new Error("The sandbox-aware report version was not generated.");
+    }
+    const snapshotResponse = await fetch(
+      `${backend.apiBaseUrl}/api/v1/reports/files/${snapshotFile.id}`
+    );
+    const snapshot = await snapshotResponse.json();
+    if (
+      !snapshotResponse.ok ||
+      snapshot.sandbox_environment?.state !== "blocked" ||
+      snapshot.sandbox_environment?.installation_enabled !== false
+    ) {
+      throw new Error("The report snapshot omitted sandbox readiness evidence.");
+    }
+
+    return {
+      state: sandbox.state,
+      blockedChecks: sandbox.summary.blocked,
+      androidSdk: checks["android-sdk"],
+      reportVersion: regenerated.version
+    };
+  });
+
+  await window.getByRole("button", { name: /^Evidence Graph/ }).click();
+  await window
+    .getByText("To be built in Phase 12: Evidence Graph and Correlation.")
     .waitFor();
   await window.screenshot({
-    path: path.join(artifactDirectory, "phase-08-future-feature-guard.png")
+    path: path.join(artifactDirectory, "phase-09-future-feature-guard.png")
   });
 
   const databasePath = path.join(
@@ -635,12 +749,15 @@ try {
           "artifacts/phase-07-indicator-review.png",
           "artifacts/phase-08-reports-overview.png",
           "artifacts/phase-08-report-files.png",
-          "artifacts/phase-08-future-feature-guard.png"
+          "artifacts/phase-09-sandbox-overview.png",
+          "artifacts/phase-09-repair-guidance.png",
+          "artifacts/phase-09-future-feature-guard.png"
         ],
         staticStatus: staticRun.status,
         findings: findingRun,
         indicators: indicatorRun,
-        reports: reportRun
+        reports: reportRun,
+        sandbox: sandboxRun
       },
       null,
       2

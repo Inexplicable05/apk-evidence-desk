@@ -23,6 +23,8 @@ reverse-engineering tools.
   provenance, context flags, lawful-process guardrails, and officer review
 - Phase 08 complete: immutable officer and technical reports, indicator exports,
   versioned evidence snapshots, integrity manifests, and hashed evidence packages
+- Phase 09 complete: Android toolchain and AVD detection, disposable-profile
+  approval, firewall isolation checks, clean-reset proof, and execution gating
 
 See the [phase roadmap](docs/finalised%20plan/phases/00_Phase_Roadmap.md) for
 the complete delivery plan.
@@ -38,12 +40,14 @@ Electron + React + TypeScript
       -> Versioned findings rule service
       -> Indicator normalization and correlation service
       -> Immutable report and evidence export service
-      -> Dynamic-analysis workers in later phases
+      -> Android sandbox readiness and reset controller
+      -> Dynamic-analysis workers in Phases 10-11
 ```
 
 The application runs locally and works offline. APK files must never be
 executed on the Windows host. Runtime analysis will only occur inside an
-isolated Android sandbox in later phases.
+isolated Android sandbox. Phase 09 prepares and proves that boundary; APK
+execution begins only in later phases.
 
 ## Development
 
