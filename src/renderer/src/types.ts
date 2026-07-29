@@ -105,10 +105,65 @@ export interface CaseListResponse {
   counts: CaseDashboardCounts;
 }
 
+export interface SelectedFile {
+  path: string;
+  name: string;
+  size: number;
+}
+
+export interface IntakeAttachmentInput {
+  path: string;
+  source_description: string;
+}
+
+export interface IntakeCreateInput {
+  case_number: string;
+  title: string;
+  officer_name: string;
+  agency_unit: string | null;
+  source_description: string;
+  case_notes: string | null;
+  legal_authorization: string | null;
+  collection_timezone: string;
+  apk_path: string;
+  attachments: IntakeAttachmentInput[];
+}
+
+export type IntakeJobStatus =
+  | "queued"
+  | "validating"
+  | "copying"
+  | "validating_apk"
+  | "verifying"
+  | "committing"
+  | "completed"
+  | "failed"
+  | "cancelled"
+  | "duplicate";
+
+export interface IntakeResult {
+  case_id: string;
+  sample_id: string;
+  case_number: string;
+  sha256: string;
+}
+
+export interface IntakeJob {
+  id: string;
+  status: IntakeJobStatus;
+  progress: number;
+  message: string;
+  error_code: string | null;
+  existing_case_id: string | null;
+  result: IntakeResult | null;
+}
+
 export interface ElectronBridge {
   getBackendState: () => Promise<BackendState>;
   restartBackend: () => Promise<BackendState>;
   getPlatform: () => Promise<string>;
+  selectApk: () => Promise<SelectedFile | null>;
+  selectSupportingEvidence: () => Promise<SelectedFile[]>;
   onBackendStateChange: (
     callback: (state: BackendState) => void
   ) => () => void;

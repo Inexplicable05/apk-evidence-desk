@@ -102,9 +102,83 @@ def _migration_002(connection: sqlite3.Connection) -> None:
     )
 
 
+def _migration_003(connection: sqlite3.Connection) -> None:
+    connection.execute(
+        "ALTER TABLE cases ADD COLUMN source_description TEXT"
+    )
+    connection.execute("ALTER TABLE cases ADD COLUMN case_notes TEXT")
+    connection.execute(
+        "ALTER TABLE cases ADD COLUMN legal_authorization TEXT"
+    )
+    connection.execute(
+        """
+        ALTER TABLE cases ADD COLUMN collection_timezone TEXT
+        NOT NULL DEFAULT 'UTC'
+        """
+    )
+    connection.execute("ALTER TABLE samples ADD COLUMN md5 TEXT")
+    connection.execute("ALTER TABLE samples ADD COLUMN sha1 TEXT")
+    connection.execute("ALTER TABLE samples ADD COLUMN file_size INTEGER")
+    connection.execute("ALTER TABLE samples ADD COLUMN evidence_path TEXT")
+    connection.execute(
+        "ALTER TABLE samples ADD COLUMN original_source_path TEXT"
+    )
+    connection.execute("ALTER TABLE samples ADD COLUMN collected_at TEXT")
+    connection.execute(
+        "ALTER TABLE samples ADD COLUMN source_modified_at TEXT"
+    )
+    connection.execute(
+        """
+        CREATE TABLE supporting_evidence (
+            id TEXT PRIMARY KEY,
+            case_id TEXT NOT NULL,
+            original_filename TEXT NOT NULL,
+            original_source_path TEXT NOT NULL,
+            evidence_path TEXT NOT NULL,
+            sha256 TEXT NOT NULL,
+            file_size INTEGER NOT NULL,
+            collected_at TEXT NOT NULL,
+            source_description TEXT NOT NULL,
+            FOREIGN KEY (case_id) REFERENCES cases (id) ON DELETE RESTRICT
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE TABLE chain_of_custody (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            case_id TEXT NOT NULL,
+            sample_id TEXT,
+            evidence_id TEXT,
+            occurred_at TEXT NOT NULL,
+            actor TEXT NOT NULL,
+            action TEXT NOT NULL,
+            detail TEXT NOT NULL,
+            FOREIGN KEY (case_id) REFERENCES cases (id) ON DELETE RESTRICT,
+            FOREIGN KEY (sample_id) REFERENCES samples (id) ON DELETE RESTRICT,
+            FOREIGN KEY (evidence_id)
+                REFERENCES supporting_evidence (id) ON DELETE RESTRICT
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE INDEX idx_supporting_evidence_case
+        ON supporting_evidence (case_id, collected_at DESC)
+        """
+    )
+    connection.execute(
+        """
+        CREATE INDEX idx_chain_of_custody_case
+        ON chain_of_custody (case_id, occurred_at DESC)
+        """
+    )
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     (1, "create_audit_log", _migration_001),
     (2, "create_cases_and_samples", _migration_002),
+    (3, "add_intake_evidence_fields", _migration_003),
 )
 
 

@@ -113,7 +113,7 @@ export function CaseWorkspace({
           <h1>{caseItem.title}</h1>
           <p>
             {caseItem.officer_name}
-            {caseItem.agency_unit ? ` · ${caseItem.agency_unit}` : ""}
+            {caseItem.agency_unit ? `, ${caseItem.agency_unit}` : ""}
           </p>
         </div>
         <div className="workspace-header-actions">
@@ -183,7 +183,7 @@ export function CaseWorkspace({
             <FolderOpen aria-hidden="true" />
             <div>
               <h3>No APK attached</h3>
-              <p>To be built in Phase 03: Case Creation and APK Intake.</p>
+              <p>No APK evidence is associated with this case.</p>
             </div>
           </div>
         ) : (

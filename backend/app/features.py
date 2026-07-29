@@ -23,7 +23,7 @@ FEATURES = (
         "route": "/new-case",
         "phase": 3,
         "phase_name": "Case Creation and APK Intake",
-        "available": False,
+        "available": True,
     },
     {
         "id": "static-analysis",

@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { recordAuditEvent } from "./api";
 import { AppErrorBoundary } from "./components/AppErrorBoundary";
 import { CaseDashboard } from "./components/CaseDashboard";
+import { CaseIntake } from "./components/CaseIntake";
 import { CaseWorkspace } from "./components/CaseWorkspace";
 import { Sidebar } from "./components/Sidebar";
 import { SystemOverview } from "./components/SystemOverview";
@@ -64,6 +65,17 @@ function Workspace() {
         serviceError={system.error}
         onOpenCase={(id) => navigate(`/cases/${encodeURIComponent(id)}`)}
         onCreateCase={() => navigate("/new-case")}
+      />
+    );
+  } else if (feature?.id === "new-case") {
+    content = (
+      <CaseIntake
+        apiBaseUrl={system.backend.apiBaseUrl}
+        serviceError={system.error}
+        onCancel={() => navigate("/cases")}
+        onCompleted={(caseId) =>
+          navigate(`/cases/${encodeURIComponent(caseId)}`)
+        }
       />
     );
   } else if (feature && !feature.available) {

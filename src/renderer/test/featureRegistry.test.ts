@@ -6,7 +6,8 @@ describe("feature registry", () => {
     const available = features.filter((feature) => feature.available);
     expect(available.map((feature) => feature.id)).toEqual([
       "overview",
-      "cases"
+      "cases",
+      "new-case"
     ]);
   });
 

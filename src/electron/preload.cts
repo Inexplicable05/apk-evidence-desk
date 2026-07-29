@@ -12,6 +12,9 @@ contextBridge.exposeInMainWorld("apkAnalysis", {
   restartBackend: (): Promise<BackendState> =>
     ipcRenderer.invoke("backend:restart"),
   getPlatform: (): Promise<string> => ipcRenderer.invoke("app:get-platform"),
+  selectApk: () => ipcRenderer.invoke("file:select-apk"),
+  selectSupportingEvidence: () =>
+    ipcRenderer.invoke("file:select-supporting"),
   onBackendStateChange: (callback: (state: BackendState) => void) => {
     const listener = (_event: Electron.IpcRendererEvent, state: BackendState) =>
       callback(state);

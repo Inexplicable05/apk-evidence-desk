@@ -1,5 +1,5 @@
-import { app, BrowserWindow, ipcMain } from "electron";
-import { mkdir } from "node:fs/promises";
+import { app, BrowserWindow, dialog, ipcMain } from "electron";
+import { mkdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { BackendController, BackendState } from "./backend.js";
@@ -58,6 +58,42 @@ app.whenReady().then(async () => {
   ipcMain.handle("backend:get-state", () => backendController?.getState());
   ipcMain.handle("backend:restart", () => backendController?.restart());
   ipcMain.handle("app:get-platform", () => process.platform);
+  ipcMain.handle("file:select-apk", async () => {
+    const selection = await dialog.showOpenDialog({
+      title: "Select APK evidence",
+      properties: ["openFile"],
+      filters: [
+        { name: "Android packages", extensions: ["apk"] },
+        { name: "All files", extensions: ["*"] }
+      ]
+    });
+    if (selection.canceled || !selection.filePaths[0]) {
+      return null;
+    }
+    const selectedPath = selection.filePaths[0];
+    const fileStat = await stat(selectedPath);
+    return {
+      path: selectedPath,
+      name: path.basename(selectedPath),
+      size: fileStat.size
+    };
+  });
+  ipcMain.handle("file:select-supporting", async () => {
+    const selection = await dialog.showOpenDialog({
+      title: "Select supporting evidence",
+      properties: ["openFile", "multiSelections"]
+    });
+    if (selection.canceled) {
+      return [];
+    }
+    return Promise.all(
+      selection.filePaths.map(async (selectedPath) => ({
+        path: selectedPath,
+        name: path.basename(selectedPath),
+        size: (await stat(selectedPath)).size
+      }))
+    );
+  });
 
   await createWindow();
   void backendController.start();

@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 ReadinessStatus = Literal["ready", "warning", "blocked", "not_checked"]
 
@@ -108,3 +108,75 @@ class CaseListResponse(BaseModel):
     page: int
     page_size: int
     counts: CaseDashboardCountsResponse
+
+
+class IntakeAttachmentRequest(BaseModel):
+    path: str = Field(min_length=1, max_length=32_000)
+    source_description: str = Field(min_length=1, max_length=500)
+
+    @field_validator("path", "source_description")
+    @classmethod
+    def reject_blank_values(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Value must contain non-whitespace characters.")
+        return value
+
+
+class IntakeCreateRequest(BaseModel):
+    case_number: str = Field(min_length=1, max_length=100)
+    title: str = Field(min_length=1, max_length=200)
+    officer_name: str = Field(min_length=1, max_length=150)
+    agency_unit: str | None = Field(default=None, max_length=200)
+    source_description: str = Field(min_length=1, max_length=1_000)
+    case_notes: str | None = Field(default=None, max_length=4_000)
+    legal_authorization: str | None = Field(default=None, max_length=1_000)
+    collection_timezone: str = Field(min_length=1, max_length=100)
+    apk_path: str = Field(min_length=1, max_length=32_000)
+    attachments: list[IntakeAttachmentRequest] = Field(
+        default_factory=list, max_length=20
+    )
+
+    @field_validator(
+        "case_number",
+        "title",
+        "officer_name",
+        "source_description",
+        "collection_timezone",
+        "apk_path",
+    )
+    @classmethod
+    def reject_blank_values(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Value must contain non-whitespace characters.")
+        return value
+
+
+class IntakeResultResponse(BaseModel):
+    case_id: str
+    sample_id: str
+    case_number: str
+    sha256: str
+
+
+IntakeJobStatus = Literal[
+    "queued",
+    "validating",
+    "copying",
+    "validating_apk",
+    "verifying",
+    "committing",
+    "completed",
+    "failed",
+    "cancelled",
+    "duplicate",
+]
+
+
+class IntakeJobResponse(BaseModel):
+    id: str
+    status: IntakeJobStatus
+    progress: int = Field(ge=0, le=100)
+    message: str
+    error_code: str | None = None
+    existing_case_id: str | None = None
+    result: IntakeResultResponse | None = None

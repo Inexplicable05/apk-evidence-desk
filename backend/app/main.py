@@ -8,6 +8,7 @@ from typing import Literal
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -24,6 +25,13 @@ from .cases import (
 from .config import Settings
 from .db import check_database, run_migrations
 from .features import FEATURES
+from .intake import (
+    IntakeAttachment,
+    IntakeJob,
+    IntakeManager,
+    IntakeRequest,
+    recover_stale_intakes,
+)
 from .schemas import (
     AuditEventRequest,
     AuditEventResponse,
@@ -31,6 +39,9 @@ from .schemas import (
     CaseListResponse,
     FeatureListResponse,
     HealthResponse,
+    IntakeCreateRequest,
+    IntakeJobResponse,
+    IntakeResultResponse,
     ReadinessItem,
     ReadinessResponse,
 )
@@ -43,14 +54,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(application: FastAPI):
         current_settings.ensure_directories()
         schema_version = run_migrations(current_settings.database_path)
+        recover_stale_intakes(current_settings.evidence_directory)
         application.state.settings = current_settings
         application.state.schema_version = schema_version
+        application.state.intake_manager = IntakeManager(current_settings)
         record_event(
             current_settings.database_path,
             "service_started",
             f"schema_version={schema_version}",
         )
         yield
+        application.state.intake_manager.shutdown()
         record_event(
             current_settings.database_path,
             "service_stopped",
@@ -72,7 +86,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "http://localhost:5173",
             "null",
         ],
-        allow_methods=["GET", "POST"],
+        allow_methods=["GET", "POST", "DELETE"],
         allow_headers=["Content-Type", "Accept"],
     )
 
@@ -95,7 +109,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     "code": "validation_error",
                     "message": "The request was not valid.",
                     "request_id": request.state.request_id,
-                    "details": exception.errors(),
+                    "details": jsonable_encoder(exception.errors()),
                 }
             },
         )
@@ -291,6 +305,79 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ) from error
         record_event(current_settings.database_path, "case_opened", case_id)
         return AuditEventResponse()
+
+    def intake_response(job: IntakeJob) -> IntakeJobResponse:
+        result = (
+            IntakeResultResponse(
+                case_id=job.result.case_id,
+                sample_id=job.result.sample_id,
+                case_number=job.result.case_number,
+                sha256=job.result.sha256,
+            )
+            if job.result
+            else None
+        )
+        return IntakeJobResponse(
+            id=job.id,
+            status=job.status,
+            progress=job.progress,
+            message=job.message,
+            error_code=job.error_code,
+            existing_case_id=job.existing_case_id,
+            result=result,
+        )
+
+    @application.post(
+        "/api/v1/intakes",
+        response_model=IntakeJobResponse,
+        status_code=202,
+    )
+    def create_intake(payload: IntakeCreateRequest) -> IntakeJobResponse:
+        request = IntakeRequest(
+            case_number=payload.case_number,
+            title=payload.title,
+            officer_name=payload.officer_name,
+            agency_unit=payload.agency_unit,
+            source_description=payload.source_description,
+            case_notes=payload.case_notes,
+            legal_authorization=payload.legal_authorization,
+            collection_timezone=payload.collection_timezone,
+            apk_path=payload.apk_path,
+            attachments=tuple(
+                IntakeAttachment(
+                    path=attachment.path,
+                    source_description=attachment.source_description,
+                )
+                for attachment in payload.attachments
+            ),
+        )
+        return intake_response(application.state.intake_manager.create(request))
+
+    @application.get(
+        "/api/v1/intakes/{job_id}",
+        response_model=IntakeJobResponse,
+    )
+    def intake_status(job_id: str) -> IntakeJobResponse:
+        try:
+            job = application.state.intake_manager.get(job_id)
+        except KeyError as error:
+            raise HTTPException(
+                status_code=404, detail="The requested intake was not found."
+            ) from error
+        return intake_response(job)
+
+    @application.delete(
+        "/api/v1/intakes/{job_id}",
+        response_model=IntakeJobResponse,
+    )
+    def cancel_intake(job_id: str) -> IntakeJobResponse:
+        try:
+            job = application.state.intake_manager.cancel(job_id)
+        except KeyError as error:
+            raise HTTPException(
+                status_code=404, detail="The requested intake was not found."
+            ) from error
+        return intake_response(job)
 
     @application.post(
         "/api/v1/audit/events",

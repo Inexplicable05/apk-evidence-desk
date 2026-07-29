@@ -56,3 +56,26 @@ def test_invalid_audit_event_uses_shared_error_shape(tmp_path: Path) -> None:
     assert response.json()["error"]["code"] == "validation_error"
     assert response.json()["error"]["request_id"]
     assert response.headers["X-Request-ID"]
+
+
+def test_intake_rejects_blank_required_metadata(tmp_path: Path) -> None:
+    settings = Settings(
+        data_directory=tmp_path,
+        database_path=tmp_path / "blank.sqlite3",
+        evidence_directory=tmp_path / "evidence",
+    )
+    with TestClient(create_app(settings)) as client:
+        response = client.post(
+            "/api/v1/intakes",
+            json={
+                "case_number": "   ",
+                "title": "Case",
+                "officer_name": "Officer",
+                "source_description": "Local file",
+                "collection_timezone": "UTC",
+                "apk_path": "C:\\missing.apk",
+            },
+        )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "validation_error"
