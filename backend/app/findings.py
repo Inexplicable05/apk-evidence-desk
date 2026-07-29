@@ -724,6 +724,14 @@ def list_finding_samples(database_path: Path) -> list[dict[str, Any]]:
 def recalculate_sample(database_path: Path, sample_id: str) -> dict[str, Any]:
     ensure_snapshot(database_path, sample_id, force=True)
     with connect(database_path) as connection:
+        connection.execute(
+            """
+            UPDATE samples
+            SET report_status = 'outdated'
+            WHERE id = ? AND report_status = 'available'
+            """,
+            (sample_id,),
+        )
         snapshot = _snapshot_response(connection, sample_id)
     if snapshot is None:
         raise FindingRecalculationError(
@@ -809,6 +817,14 @@ def review_finding(
             )
             """,
             (timestamp, row["sample_id"]),
+        )
+        connection.execute(
+            """
+            UPDATE samples
+            SET report_status = 'outdated'
+            WHERE id = ? AND report_status = 'available'
+            """,
+            (row["sample_id"],),
         )
         connection.execute(
             """

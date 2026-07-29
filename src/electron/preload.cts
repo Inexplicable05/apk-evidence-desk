@@ -15,6 +15,10 @@ contextBridge.exposeInMainWorld("apkAnalysis", {
   selectApk: () => ipcRenderer.invoke("file:select-apk"),
   selectSupportingEvidence: () =>
     ipcRenderer.invoke("file:select-supporting"),
+  openReportFile: (reportPath: string) =>
+    ipcRenderer.invoke("report:open-file", reportPath),
+  showReportFile: (reportPath: string) =>
+    ipcRenderer.invoke("report:show-file", reportPath),
   onBackendStateChange: (callback: (state: BackendState) => void) => {
     const listener = (_event: Electron.IpcRendererEvent, state: BackendState) =>
       callback(state);

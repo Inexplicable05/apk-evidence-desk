@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
 import { mkdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -93,6 +93,34 @@ app.whenReady().then(async () => {
         size: (await stat(selectedPath)).size
       }))
     );
+  });
+  const verifiedReportPath = async (requestedPath: string) => {
+    const resolvedPath = path.resolve(requestedPath);
+    const evidenceRoot = path.resolve(dataDirectory, "evidence");
+    const relativePath = path.relative(evidenceRoot, resolvedPath);
+    if (
+      !relativePath ||
+      relativePath.startsWith("..") ||
+      path.isAbsolute(relativePath)
+    ) {
+      throw new Error("The report path is outside local evidence storage.");
+    }
+    const fileStat = await stat(resolvedPath);
+    if (!fileStat.isFile()) {
+      throw new Error("The report file is unavailable.");
+    }
+    return resolvedPath;
+  };
+  ipcMain.handle("report:open-file", async (_event, requestedPath: string) => {
+    const verifiedPath = await verifiedReportPath(requestedPath);
+    const error = await shell.openPath(verifiedPath);
+    if (error) {
+      throw new Error(error);
+    }
+  });
+  ipcMain.handle("report:show-file", async (_event, requestedPath: string) => {
+    const verifiedPath = await verifiedReportPath(requestedPath);
+    shell.showItemInFolder(verifiedPath);
   });
 
   await createWindow();

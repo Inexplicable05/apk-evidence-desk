@@ -432,3 +432,89 @@ class IndicatorReviewRequest(BaseModel):
     case_id: str = Field(min_length=1, max_length=100)
     disposition: IndicatorDisposition
     note: str | None = Field(default=None, max_length=2_000)
+
+
+ReportAvailability = Literal[
+    "available", "outdated", "superseded", "failed", "generating"
+]
+
+
+class ReportFileResponse(BaseModel):
+    id: str
+    file_type: Literal[
+        "officer_pdf",
+        "technical_html",
+        "indicators_json",
+        "indicators_csv",
+        "snapshot_json",
+        "manifest_json",
+        "evidence_package_zip",
+    ]
+    filename: str
+    local_path: str
+    mime_type: str
+    sha256: str
+    file_size: int = Field(ge=0)
+
+
+class ReportVersionResponse(BaseModel):
+    id: str
+    case_id: str
+    version: int = Field(ge=1)
+    status: Literal["generating", "completed", "failed"]
+    availability: ReportAvailability
+    snapshot_schema_version: str
+    source_fingerprint: str | None
+    snapshot_sha256: str | None
+    package_sha256: str | None
+    generated_by: str
+    error_message: str | None
+    generated_at: datetime
+    completed_at: datetime | None
+    sample_ids: list[str]
+    files: list[ReportFileResponse]
+
+
+class ReportSampleResponse(BaseModel):
+    sample_id: str
+    apk_filename: str
+    sha256: str
+    static_status: AnalysisStepStatus
+    dynamic_status: AnalysisStepStatus
+    report_status: ReportStatus
+
+
+class ReportCaseResponse(BaseModel):
+    case_id: str
+    case_number: str
+    case_title: str
+    case_status: CaseStatus
+    officer_name: str
+    evidence_available: bool
+    samples: list[ReportSampleResponse]
+    reports: list[ReportVersionResponse]
+
+
+class ReportSummaryResponse(BaseModel):
+    case_count: int = Field(ge=0)
+    report_version_count: int = Field(ge=0)
+    outdated_count: int = Field(ge=0)
+    ready_case_count: int = Field(ge=0)
+
+
+class ReportWorkspaceResponse(BaseModel):
+    cases: list[ReportCaseResponse]
+    summary: ReportSummaryResponse
+
+
+class ReportGenerateRequest(BaseModel):
+    sample_ids: list[str] = Field(min_length=1, max_length=100)
+
+    @field_validator("sample_ids")
+    @classmethod
+    def reject_duplicate_samples(cls, value: list[str]) -> list[str]:
+        if any(not item.strip() for item in value):
+            raise ValueError("Sample IDs must not be blank.")
+        if len(value) != len(set(value)):
+            raise ValueError("Sample IDs must not contain duplicates.")
+        return value

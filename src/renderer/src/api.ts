@@ -13,6 +13,8 @@ import type {
   IntakeJob,
   OverallAnalysisStatus,
   ReadinessResponse,
+  ReportVersion,
+  ReportWorkspace,
   RiskSnapshot,
   StaticJob,
   StaticSampleListResponse
@@ -314,6 +316,33 @@ export function saveIndicatorReview(
         disposition,
         note
       })
+    }
+  );
+}
+
+export function loadReportWorkspace(
+  apiBaseUrl: string,
+  signal?: AbortSignal
+): Promise<ReportWorkspace> {
+  return requestJson<ReportWorkspace>(
+    apiBaseUrl,
+    "/api/v1/reports/cases",
+    { signal }
+  );
+}
+
+export function generateCaseReport(
+  apiBaseUrl: string,
+  caseId: string,
+  sampleIds: string[]
+): Promise<ReportVersion> {
+  return requestJson<ReportVersion>(
+    apiBaseUrl,
+    `/api/v1/reports/cases/${encodeURIComponent(caseId)}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sample_ids: sampleIds })
     }
   );
 }

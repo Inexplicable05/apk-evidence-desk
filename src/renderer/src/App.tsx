@@ -6,6 +6,7 @@ import { CaseIntake } from "./components/CaseIntake";
 import { CaseWorkspace } from "./components/CaseWorkspace";
 import { FindingsReview } from "./components/FindingsReview";
 import { IndicatorsWorkspace } from "./components/IndicatorsWorkspace";
+import { ReportsWorkspace } from "./components/ReportsWorkspace";
 import { Sidebar } from "./components/Sidebar";
 import { StaticAnalysis } from "./components/StaticAnalysis";
 import { SystemOverview } from "./components/SystemOverview";
@@ -15,6 +16,7 @@ import {
   findingSampleIdFromPath,
   findFeature,
   indicatorSampleIdFromPath,
+  reportCaseIdFromPath,
   staticSampleIdFromPath
 } from "./featureRegistry";
 import { useHashRoute } from "./hooks/useHashRoute";
@@ -28,6 +30,7 @@ function Workspace() {
   const staticSampleId = staticSampleIdFromPath(currentPath);
   const findingSampleId = findingSampleIdFromPath(currentPath);
   const indicatorSampleId = indicatorSampleIdFromPath(currentPath);
+  const reportCaseId = reportCaseIdFromPath(currentPath);
 
   useEffect(() => {
     document.querySelector<HTMLElement>(".content")?.scrollTo(0, 0);
@@ -76,6 +79,9 @@ function Workspace() {
         }
         onReviewIndicators={(sampleId) =>
           navigate(`/indicators/${encodeURIComponent(sampleId)}`)
+        }
+        onOpenReports={(caseId) =>
+          navigate(`/reports/${encodeURIComponent(caseId)}`)
         }
       />
     );
@@ -150,6 +156,21 @@ function Workspace() {
         }
         onSelectSample={(sampleId) =>
           navigate(`/indicators/${encodeURIComponent(sampleId)}`)
+        }
+      />
+    );
+  } else if (feature?.id === "reports") {
+    content = (
+      <ReportsWorkspace
+        apiBaseUrl={system.backend.apiBaseUrl}
+        serviceError={system.error}
+        initialCaseId={reportCaseId}
+        onCreateCase={() => navigate("/new-case")}
+        onOpenCase={(caseId) =>
+          navigate(`/cases/${encodeURIComponent(caseId)}`)
+        }
+        onSelectCase={(caseId) =>
+          navigate(`/reports/${encodeURIComponent(caseId)}`)
         }
       />
     );

@@ -606,12 +606,87 @@ export interface IndicatorWorkspace {
   };
 }
 
+export type ReportAvailability =
+  | "available"
+  | "outdated"
+  | "superseded"
+  | "failed"
+  | "generating";
+export type ReportFileType =
+  | "officer_pdf"
+  | "technical_html"
+  | "indicators_json"
+  | "indicators_csv"
+  | "snapshot_json"
+  | "manifest_json"
+  | "evidence_package_zip";
+
+export interface ReportFile {
+  id: string;
+  file_type: ReportFileType;
+  filename: string;
+  local_path: string;
+  mime_type: string;
+  sha256: string;
+  file_size: number;
+}
+
+export interface ReportVersion {
+  id: string;
+  case_id: string;
+  version: number;
+  status: "generating" | "completed" | "failed";
+  availability: ReportAvailability;
+  snapshot_schema_version: string;
+  source_fingerprint: string | null;
+  snapshot_sha256: string | null;
+  package_sha256: string | null;
+  generated_by: string;
+  error_message: string | null;
+  generated_at: string;
+  completed_at: string | null;
+  sample_ids: string[];
+  files: ReportFile[];
+}
+
+export interface ReportSample {
+  sample_id: string;
+  apk_filename: string;
+  sha256: string;
+  static_status: AnalysisStepStatus;
+  dynamic_status: AnalysisStepStatus;
+  report_status: ReportStatus;
+}
+
+export interface ReportCase {
+  case_id: string;
+  case_number: string;
+  case_title: string;
+  case_status: CaseStatus;
+  officer_name: string;
+  evidence_available: boolean;
+  samples: ReportSample[];
+  reports: ReportVersion[];
+}
+
+export interface ReportWorkspace {
+  cases: ReportCase[];
+  summary: {
+    case_count: number;
+    report_version_count: number;
+    outdated_count: number;
+    ready_case_count: number;
+  };
+}
+
 export interface ElectronBridge {
   getBackendState: () => Promise<BackendState>;
   restartBackend: () => Promise<BackendState>;
   getPlatform: () => Promise<string>;
   selectApk: () => Promise<SelectedFile | null>;
   selectSupportingEvidence: () => Promise<SelectedFile[]>;
+  openReportFile: (reportPath: string) => Promise<void>;
+  showReportFile: (reportPath: string) => Promise<void>;
   onBackendStateChange: (
     callback: (state: BackendState) => void
   ) => () => void;
